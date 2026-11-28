@@ -34,6 +34,7 @@ const object = (value: unknown): Record<string, unknown> => {
 	return value as Record<string, unknown>;
 };
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
+const recordLabel = "Record a question. Hold or press / to type or open workspace tools.";
 export class DemoPanel {
 	private readonly store = new DemoPopulations();
 	private readonly agent = new DemoAgent();
@@ -114,7 +115,7 @@ export class DemoPanel {
 		<header><span id="sheet-label">Ask the map</span><button type="button" id="sheet-close" aria-label="Return to map">×</button></header>
 		<p id="demo-status" role="status" aria-live="polite"></p>
 		<textarea id="demo-prompt" rows="2" maxlength="4000" placeholder="Ask about this map…" aria-label="Question about the data"></textarea>
-		<div class="demo-toolbar"><button id="demo-send" type="button">Ask</button><button id="edit-voice" type="button">Edit instead</button><button id="demo-stop" type="button">Stop request</button></div>
+		<div class="demo-toolbar"><button id="demo-send" type="button">Ask</button><button id="edit-voice" type="button">Edit instead</button></div>
 		<div id="demo-inspections" aria-label="Answers and evidence"></div>
 		<details id="answer-history" hidden><summary>Earlier answers</summary><div id="older-inspections"></div></details>
 		<details id="demo-tools"><summary>Workspace tools</summary>
@@ -127,7 +128,8 @@ export class DemoPanel {
 		<details id="demo-connect"><summary>External agent connection</summary><p id="demo-connection-state">Connecting…</p><button id="demo-unlock" type="button">Reconnect</button><button id="demo-mcp" type="button" disabled>Copy MCP connection</button></details>
 		<details><summary>Demo data and reset</summary><button id="demo-reset" type="button">Reset demo</button><button id="demo-clear-cache" type="button">Clear cached data and reload</button></details>
 		<p class="demo-note">Dictation uses Kotoleaf / Deepgram. Typing does not use the microphone.</p></details></section>
-		<button id="demo-dictate" type="button" aria-pressed="false" aria-controls="voice-sheet" aria-label="Record a question. Hold to type or open workspace tools." title="Record a question · hold to type ( / )"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5.5 10.5v1a6.5 6.5 0 0 0 13 0v-1M12 18v3.5M9 21.5h6"/></svg><span id="mic-label"></span></button>`;
+		<button id="demo-dictate" type="button" aria-pressed="false" aria-controls="voice-sheet"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5.5 10.5v1a6.5 6.5 0 0 0 13 0v-1M12 18v3.5M9 21.5h6"/></svg><span id="mic-label"></span></button>`;
+		this.setMicLabel(recordLabel);
 		const sidebar = document.getElementById("sidebar");
 		if (sidebar) this.el("map-settings").append(sidebar, this.mapStatus);
 		this.setDock("quiet");
@@ -150,7 +152,7 @@ export class DemoPanel {
 				if (this.controller.signal.aborted) return;
 				const active = ["connecting", "recording", "finishing"].includes(state),
 					button = this.el("demo-dictate") as HTMLButtonElement;
-				this.el("mic-label").textContent =
+				const caption =
 					state === "recording"
 						? this.speechTarget === this.el("demo-prompt")
 							? "Stop & ask"
@@ -159,13 +161,9 @@ export class DemoPanel {
 							? "Finishing…"
 							: "";
 				button.disabled = state === "finishing";
-				button.setAttribute(
-					"aria-label",
-					state === "recording"
-						? this.el("mic-label").textContent || "Stop"
-						: state === "connecting"
-							? "Cancel microphone connection"
-							: "Record a question. Hold to type or open workspace tools.",
+				this.el("mic-label").textContent = caption;
+				this.setMicLabel(
+					caption || (state === "connecting" ? "Cancel microphone connection" : recordLabel),
 				);
 				button.setAttribute("aria-pressed", String(state === "recording"));
 				if (this.speechTarget) this.speechTarget.readOnly = active;
@@ -224,17 +222,6 @@ export class DemoPanel {
 				void this.ask();
 			}
 		});
-		bind("demo-stop", "click", () => {
-			this.dictation.cancel();
-			this.commands.stop();
-			this.mcpToken = null;
-			this.agent.cancel();
-			this.operation.abort();
-			this.operation = new AbortController();
-			this.status(
-				"Stopped. Existing selections are preserved. Reconnect to resume external MCP actions.",
-			);
-		});
 		bind("demo-mcp", "click", () => {
 			void this.copyMcp().catch((error) => this.status(errorText(error)));
 		});
@@ -269,6 +256,16 @@ export class DemoPanel {
 	}
 	private el(id: string) {
 		return this.root.querySelector(`#${id}`) as HTMLElement;
+	}
+	private setMicLabel(label: string) {
+		const mic = this.el("demo-dictate");
+		mic.setAttribute("aria-label", label);
+		mic.title = label;
+	}
+	private setAsking(active: boolean) {
+		this.asking = active;
+		this.el("demo-dictate").classList.toggle("stop-request", active);
+		this.setMicLabel(active ? "Stop request" : recordLabel);
 	}
 	private setDock(view: "quiet" | "listen" | "compose" | "answer" | "working") {
 		this.root.dataset.view = view;
@@ -337,7 +334,15 @@ export class DemoPanel {
 					return;
 				}
 				if (this.asking) {
-					this.el("demo-stop").click();
+					this.dictation.cancel();
+					this.commands.stop();
+					this.mcpToken = null;
+					this.agent.cancel();
+					this.operation.abort();
+					this.operation = new AbortController();
+					this.status(
+						"Stopped. Existing selections are preserved. Reconnect to resume external MCP actions.",
+					);
 					return;
 				}
 				if (this.dictation.busy && !this.dictation.recording) {
@@ -1236,9 +1241,8 @@ export class DemoPanel {
 				})),
 			};
 		send.disabled = true;
-		this.asking = true;
+		this.setAsking(true);
 		this.setDock("working");
-		this.el("demo-dictate").setAttribute("aria-label", "Stop request");
 		try {
 			if (!local) {
 				if (!this.agent.connected) {
@@ -1322,12 +1326,8 @@ export class DemoPanel {
 		} catch (e) {
 			this.status(errorText(e));
 		} finally {
-			this.asking = false;
+			this.setAsking(false);
 			if (this.root.dataset.view === "working") this.setDock("compose");
-			this.el("demo-dictate").setAttribute(
-				"aria-label",
-				"Record a question. Hold to type or open workspace tools.",
-			);
 			send.disabled = this.dictation.busy;
 		}
 	}

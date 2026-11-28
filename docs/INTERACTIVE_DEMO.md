@@ -4,7 +4,7 @@
 
 1. Open the publication map. The idle view is the full canvas and one microphone button. Tap to record “How many events are in each sample?”, then tap **Stop & ask**. Only this explicit second tap can submit final speech. **Edit instead** keeps a draft; closing, timeout, cancellation or incomplete finalization never submits. Hold the microphone or press `/` to type, use workspace tools, or ask to “show map controls”. Press Escape to return to the map.
 2. Open **Workspace evidence** for the sample-by-sample numbers. **Count reference NAME** uses the selected scope; **Compare reference NAME** compares samples. Both require a unique imported reference name. Missing coverage is unknown, not a negative finding. These queries use loaded metadata and do not call the model.
-3. Ask an open-ended follow-up to use the configured agent. A response card separates the final answer from browser tool arguments, results and errors, including turns with no tool calls. Previews are bounded, not complete operation receipts.
+3. Ask an open-ended follow-up to use the agent. The microphone button becomes a stop square until the request ends, even if you close the sheet. The answer card separates interpretation from tool calls, results and errors; previews are not full receipts.
 4. Open **Check or correct this answer**. Dictate or type a note; **Use note in follow-up** creates an editable question, not an automatic submission. To keep or replay an assessment, explicitly download the review JSON. Reviews are not automatically collected or used for training.
 5. Lasso, map navigation, channel distributions and human naming are still available for inspection. Existing population protections apply.
 6. Review files can contain questions, sample names, metadata, tool previews and notes. Keep them private; reviewed development cases are not an independent held-out evaluation.
@@ -108,7 +108,7 @@ Up to 80 frames (8 seconds) can wait in memory for delivery; another 8 may be in
 from the worklet. Audio is sent in order only after authenticated Ready, paced below the
 relay limit. Overflow stops recording rather than dropping the opening words. Stop flushes
 the tail and releases the mic before draining the queue and requesting final text.
-Cancellation/reset stops tracks, nodes, context, socket and timers. The transcript can be edited instead of sent. Only an explicit **Stop & ask** submits a confirmed question. Review-note dictation never submits a question.
+Cancel/reset releases audio resources and discards unsent frames. Dictating a review note only edits that note.
 
 Every upstream stream includes `store=false` and `mip_opt_out=true`. The former disables
 Kotoleaf meeting/transcript storage for FlowAtlas only; it does not assert that no processing

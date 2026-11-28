@@ -4,6 +4,8 @@ Append-only. Each entry: what was decided, why, and what evidence it rests on. M
 **measured** (we ran it), **verified** (primary source read), or **unverified** (secondary source only).
 Earlier decisions in `HANDOFF.md` remain in force unless superseded here.
 
+**Voice dock follow-up — measured:** a pending request exposed two Stop buttons; hiding the sheet also changed the remaining icon back to a mic while it still cancelled the request. Use the request state, not sheet visibility, to draw one stop square. In a synthetic browser turn it remained keyboard-operable after dismissal and cancelled without requesting the microphone. Capture startup and scientific processing are unchanged.
+
 ## 2026-11-27 — Capture speech before connecting transcription
 
 **Decision:** request the device in the tap handler; start the local worklet without waiting for the guest session, ticket, or WebSocket. Queue up to eight seconds of audio in memory, pace delivery after Ready, and release the mic on stop even when a short utterance is still queued. Cancel or overflow discards unsent frames. No speculative microphone access, paid stream preopening, recording to disk, or weakened relay limits.

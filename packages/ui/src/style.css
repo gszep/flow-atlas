@@ -474,7 +474,6 @@ canvas {
 #demo-inspections:empty {
 	display: none;
 }
-#demo-panel:not([data-view="working"]) #demo-stop,
 #demo-panel:not([data-view="listen"]) #edit-voice,
 #demo-panel:not([data-view="compose"]) #demo-send,
 #demo-panel:is([data-view="working"], [data-view="answer"]) #demo-prompt,
@@ -488,10 +487,10 @@ canvas {
 	border: 0;
 	resize: none;
 }
-#demo-panel[data-view="working"] #demo-dictate svg {
+#demo-dictate.stop-request svg {
 	display: none;
 }
-#demo-panel[data-view="working"] #demo-dictate::before {
+#demo-dictate.stop-request::before {
 	content: "";
 	width: 14px;
 	height: 14px;
