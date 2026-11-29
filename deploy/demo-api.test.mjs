@@ -70,6 +70,21 @@ async function fixture(t, options = {}) {
 	};
 }
 const messages = [{ role: "user", content: "Inspect the demo" }];
+test("violin tool requires bounded exact targets and marker choices", () => {
+	for (const args of [
+		{ ids: ["ref:1"], markers: ["CCR7"] },
+		{ ids: [0, "all"], markers: ["CD45RA", "CCR7"] },
+	])
+		assert.equal(validToolInput("show_violin_plots", args), true);
+	for (const args of [
+		{ ids: [], markers: ["CCR7"] },
+		{ ids: [1], markers: [] },
+		{ ids: [1], markers: ["a", "b", "c", "d"] },
+		{ ids: Array(9).fill(1), markers: ["a"] },
+		{ ids: [1], markers: ["a"], chartUrl: "external" },
+	])
+		assert.equal(validToolInput("show_violin_plots", args), false);
+});
 test("reference inspection, overlap and navigation accept the advertised identifiers", () => {
 	for (const id of ["ref:18", "ref:19", "ref:20", "ref:21", 18, 19, 20, 21, "all"]) {
 		assert.equal(validToolInput("inspect_population", { id }), true);
@@ -369,7 +384,10 @@ test("MCP discovery, isolated commands delivered once, results and revocation", 
 		(await (await rpc(f, a, "initialize")).json()).result.serverInfo.name,
 		"flow-atlas-demo",
 	);
-	assert.equal((await (await rpc(f, a, "tools/list")).json()).result.tools.length, 10);
+	assert.equal(
+		(await (await rpc(f, a, "tools/list")).json()).result.tools.length,
+		DEMO_TOOLS.length,
+	);
 	assert.equal((await (await rpc(f, a, "no-method")).json()).error.code, -32601);
 	assert.equal(
 		(

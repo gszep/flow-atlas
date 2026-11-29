@@ -249,6 +249,20 @@ canvas {
 	font-size: 10px;
 	color: #b1bdcc;
 }
+
+.answer-violins {
+	grid-template-columns: repeat(auto-fit, minmax(85px, 1fr));
+	max-height: none;
+	overflow: visible;
+	margin: 8px 0;
+}
+.answer-violins svg {
+	max-height: 135px;
+}
+.answer-violins figure {
+	text-align: center;
+}
+
 #demo-activity {
 	max-height: 220px;
 	overflow: auto;

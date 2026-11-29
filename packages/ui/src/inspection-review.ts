@@ -1,4 +1,5 @@
 import type { AgentEvent } from "./demo-agent.js";
+import type { ViolinAnswer } from "./violin-answer.js";
 import type { MeasuredAnswer, QuestionSample } from "./workspace-questions.js";
 
 export interface Inspection {
@@ -8,6 +9,7 @@ export interface Inspection {
 	answer: string;
 	local: MeasuredAnswer | null;
 	model: string | null;
+	violin?: ViolinAnswer;
 	replay?: { samples: QuestionSample[]; references: string[] };
 	toolTrace: {
 		tool: string;

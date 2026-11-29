@@ -4,7 +4,7 @@
 
 1. Open the publication map. The idle view is the full canvas and one microphone button. Tap to record “How many events are in each sample?”, then tap **Stop & ask**. Only this explicit second tap can submit final speech. **Edit instead** keeps a draft; closing, timeout, cancellation or incomplete finalization never submits. Hold the microphone or press `/` to type, use workspace tools, or ask to “show map controls”. Press Escape to return to the map.
 2. Open **Workspace evidence** for the sample-by-sample numbers. **Count reference NAME** uses the selected scope; **Compare reference NAME** compares samples. Both require a unique imported reference name. Missing coverage is unknown, not a negative finding. These queries use loaded metadata and do not call the model.
-3. Ask an open-ended follow-up to use the agent. The microphone button becomes a stop square until the request ends, even if you close the sheet. The answer card separates interpretation from tool calls, results and errors; previews are not full receipts.
+3. Ask **“Show me the violin plots for the memory cells”** or open `/#memory-violins`. The chart shows CD45RA and CCR7 for the selected sample or all samples without a model call. Open **Basis** for the gates and method. An open-ended follow-up uses the agent; the stop square cancels it even if the sheet is closed. Tool previews are not full receipts.
 4. Open **Check or correct this answer**. Dictate or type a note; **Use note in follow-up** creates an editable question, not an automatic submission. To keep or replay an assessment, explicitly download the review JSON. Reviews are not automatically collected or used for training.
 5. Lasso, map navigation, channel distributions and human naming are still available for inspection. Existing population protections apply.
 6. Review files can contain questions, sample names, metadata, tool previews and notes. Keep them private; reviewed development cases are not an independent held-out evaluation.
@@ -29,12 +29,7 @@ The runner executes the current metadata-question code against the saved input s
 
 ## Distribution and state contract
 
-All membership, finite-value extrema/counts and 128-bin histogram accumulation execute
-on WebGPU over all events, in bounded windows. Missing channels/nonfinite values are
-reported, not filled with zeros. Violin shapes are visualized histograms; the reported
-medians are approximate bin estimates. Values are the existing per-sample display-transformed
-channels, not raw fluorescence units or an additional compensation/unmixing claim.
-Each violin's axis shows its own min/max. Exact raw-value statistics remain a separate workflow.
+`show_violin_plots` draws 1–3 markers for the deduplicated union of 1–8 populations in sample scope without changing the map. WebGPU computes membership, finite counts, extrema and 128-bin histograms over all events in bounded windows. Each marker has its own display-transformed scale and approximate binned median. Missing values are reported, not zero-filled. These distributions do not test significance, measure raw fluorescence, or apply additional compensation.
 
 Selections are definition-only in-memory objects bound to the current dataset/embedding
 identity. GPU masks are temporary and serialized rather than retained per population.
@@ -59,7 +54,7 @@ renderer frame, camera and displayed layers. Coloured proposals remain visible t
 with selected overlays in front of grey context points.
 
 `Copy MCP connection` gives a session-scoped Streamable HTTP connection to
-`/api/demo/mcp`. The same ten tools execute through the connected browser. External
+`/api/demo/mcp`. The same demo tools execute through the connected browser. External
 MCP requires that browser to remain open. Stop/reset/reconnect invalidates old polling,
 commands have deadlines and cancellation checks, and mutations check their command lease
 again after analysis. Results are not reported as complete when acknowledgment fails.

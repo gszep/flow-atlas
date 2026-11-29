@@ -1,4 +1,6 @@
 import { type Inspection, reviewedExample } from "./inspection-review.js";
+import { isCompanionMemoryUnion, memoryGateMarkers } from "./violin-answer.js";
+import { violinPlots } from "./violin-plots.js";
 
 const element = <K extends keyof HTMLElementTagNameMap>(tag: K, text = "") => {
 	const node = document.createElement(tag);
@@ -14,16 +16,52 @@ export function reviewCard(
 ) {
 	const card = element("article");
 	card.className = "inspection";
-	card.append(
-		element("h3", turn.question),
-		element("small", `Asked in: ${turn.requestedView.name}`),
-		element("p", turn.answer),
-	);
+	if (turn.violin) {
+		const plot = turn.violin,
+			grid = element("div");
+		grid.className = "violin-grid answer-violins";
+		card.append(
+			element("h3", plot.title),
+			element("small", `${plot.scope} · ${plot.count.toLocaleString()} events · display scale`),
+			grid,
+		);
+		violinPlots(grid, plot, "#8bd7c6");
+	} else
+		card.append(
+			element("h3", turn.question),
+			element("small", `Asked in: ${turn.requestedView.name}`),
+			element("p", turn.answer),
+		);
 	const evidence = element("details");
 	evidence.append(
-		element("summary", turn.local ? "Workspace evidence" : "Evidence for this response"),
+		element(
+			"summary",
+			turn.violin ? "Basis" : turn.local ? "Workspace evidence" : "Evidence for this response",
+		),
 	);
-	if (turn.local) {
+	if (turn.violin) {
+		const plot = turn.violin;
+		if (
+			isCompanionMemoryUnion(plot.inputs) &&
+			plot.channels.every((c) => memoryGateMarkers.includes(c.name))
+		)
+			evidence.append(
+				element(
+					"p",
+					"These markers are axes of the imported memory gates. Their distributions describe the selected events; they do not independently validate the labels.",
+				),
+			);
+		evidence.append(
+			element(
+				"p",
+				`Population: ${plot.inputs.map((x) => x.name).join(" ∪ ")}. Each event is counted once.`,
+			),
+			element(
+				"p",
+				"Widths show smoothed 128-bin histograms of finite, display-transformed values. Each marker has its own scale. The white line estimates the median. No group comparison or significance test was performed.",
+			),
+		);
+	} else if (turn.local) {
 		evidence.append(element("p", turn.local.basis));
 		if (turn.local.rows.length) {
 			const table = element("table"),

@@ -6,7 +6,7 @@ const number = (value: number | null) =>
 
 export function violinPlots(
 	container: HTMLElement,
-	analysis: SelectionAnalysis,
+	analysis: Pick<SelectionAnalysis, "channels">,
 	color: string,
 	originalNames?: string[][],
 ) {
@@ -30,7 +30,8 @@ export function violinPlots(
 			"aria-label",
 			`${channel.name}: ${channel.finiteCount} finite values, approximate median ${number(channel.median)}`,
 		);
-		if (channel.finiteCount > 0) {
+		const constant = channel.min !== null && channel.min === channel.max;
+		if (channel.finiteCount > 0 && !constant) {
 			const density = channel.bins.map(
 				(value, i, bins) => (value * 2 + (bins[i - 1] ?? value) + (bins[i + 1] ?? value)) / 4,
 			);
@@ -44,17 +45,26 @@ export function violinPlots(
 			path.setAttribute("fill", color);
 			path.setAttribute("fill-opacity", ".7");
 			svg.append(path);
-			if (channel.median !== null && channel.min !== null && channel.max !== null) {
-				const medianY =
-					channel.max === channel.min
-						? 72
-						: 125 - ((channel.median - channel.min) / (channel.max - channel.min)) * 105;
-				const line = document.createElementNS(NS, "line");
-				for (const [key, value] of Object.entries({ x1: 30, x2: 80, y1: medianY, y2: medianY }))
-					line.setAttribute(key, String(value));
-				line.setAttribute("stroke", "white");
-				svg.append(line);
-			}
+		}
+		if (
+			channel.finiteCount &&
+			channel.median !== null &&
+			channel.min !== null &&
+			channel.max !== null
+		) {
+			const y = constant
+				? 72
+				: 125 - ((channel.median - channel.min) / (channel.max - channel.min)) * 105;
+			const line = document.createElementNS(NS, "line");
+			for (const [key, value] of Object.entries({
+				x1: constant ? 35 : 30,
+				x2: constant ? 75 : 80,
+				y1: y,
+				y2: y,
+				stroke: constant ? color : "white",
+			}))
+				line.setAttribute(key, String(value));
+			svg.append(line);
 		}
 		for (const [value, y] of [
 			[channel.max, 12],
@@ -70,7 +80,7 @@ export function violinPlots(
 			svg.append(text);
 		}
 		const detail = document.createElement("small");
-		detail.textContent = `Median ≈ ${number(channel.median)}${channel.missingCount ? ` · ${channel.missingCount.toLocaleString()} missing` : ""}`;
+		detail.textContent = `${channel.finiteCount ? (constant ? `Constant ${number(channel.min)}` : `Median ≈ ${number(channel.median)}`) : "No finite values"}${channel.missingCount ? ` · ${channel.missingCount.toLocaleString()} missing` : ""}`;
 		figure.append(svg, detail);
 		container.append(figure);
 	}

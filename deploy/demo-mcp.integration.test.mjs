@@ -40,7 +40,19 @@ test("official MCP client negotiates, lists and calls a browser-backed tool", as
 				requestInit: { headers },
 			}),
 		);
-		assert.equal((await client.listTools()).tools.length, 10);
+		assert.deepEqual((await client.listTools()).tools.map((tool) => tool.name).sort(), [
+			"combine_populations",
+			"create_population",
+			"delete_population",
+			"inspect_dataset",
+			"inspect_population",
+			"inspect_view",
+			"list_populations",
+			"rename_population",
+			"select_population",
+			"set_marker",
+			"show_violin_plots",
+		]);
 		const pending = client.callTool({ name: "inspect_dataset", arguments: {} });
 		let command;
 		for (let attempt = 0; attempt < 50; attempt++) {

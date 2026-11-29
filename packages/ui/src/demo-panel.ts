@@ -23,6 +23,15 @@ import {
 	validateSelectionSpec,
 } from "./selection-engine.js";
 import { scopeToSample, selectionSampleTotal, selectionScope } from "./selection-scope.js";
+import {
+	companionMemoryPlot,
+	isCompanionMemoryUnion,
+	memoryPlotQuestion,
+	plotMarkers,
+	requestsCompanionMemoryPlot,
+	type ViolinAnswer,
+	violinSummary,
+} from "./violin-answer.js";
 import { violinPlots } from "./violin-plots.js";
 import type { LoadedWorkspace } from "./workspace.js";
 import { workspaceQuestion } from "./workspace-questions.js";
@@ -253,6 +262,10 @@ export class DemoPanel {
 				this.el("demo-connection-state").textContent =
 					"Agent connection unavailable. Lasso and statistics work locally.";
 			});
+		if (location.hash === "#memory-violins") {
+			(this.el("demo-prompt") as HTMLTextAreaElement).value = memoryPlotQuestion;
+			void this.ask();
+		}
 	}
 	private el(id: string) {
 		return this.root.querySelector(`#${id}`) as HTMLElement;
@@ -856,6 +869,7 @@ export class DemoPanel {
 		input: unknown,
 		signal: AbortSignal,
 		guard?: () => Promise<void>,
+		plotTurn?: { turn: Inspection; view: number; sampleRevision: number },
 	): Promise<unknown> {
 		signal.throwIfAborted();
 		if (this.lifecycleBusy) throw new Error("Session transition in progress");
@@ -873,6 +887,87 @@ export class DemoPanel {
 				);
 		};
 		if (name === "inspect_dataset") return this.context();
+		if (name === "show_violin_plots") {
+			if (plotTurn && plotTurn.sampleRevision !== sampleRevision)
+				throw new DemoToolError(
+					"state_changed",
+					"The sample changed after the question. Ask again in the intended sample.",
+				);
+			if (!Array.isArray(args.ids) || !args.ids.length || args.ids.length > 8)
+				throw new DemoToolError("invalid_plot", "Choose 1–8 population ids.");
+			const view = plotTurn?.view ?? this.dockRevision,
+				revision = this.store.revision;
+			const targets = args.ids.map((id) =>
+				resolvePopulation(id, this.store.items, this.references),
+			);
+			const markers = plotMarkers(args.markers, this.workspace.channels);
+			const source = scopeToSample(unionSelections(...targets.map((t) => t.source)), activeSample);
+			const analysis = await this.analyzeSource(source, signal);
+			await guard?.();
+			signal.throwIfAborted();
+			assertSampleUnchanged();
+			if (
+				generation !== this.generation ||
+				revision !== this.store.revision ||
+				this.controller.signal.aborted
+			)
+				throw new DemoToolError("state_changed", "Population state changed; ask again.");
+			const inputs = targets.map(({ id, name }) => ({ id, name }));
+			const plot: ViolinAnswer = {
+				title: isCompanionMemoryUnion(inputs)
+					? "Memory T cells"
+					: targets.length === 1
+						? (targets[0]?.name ?? "Population")
+						: `Union of ${targets.length} populations`,
+				scope: this.scope(source),
+				source,
+				inputs,
+				count: analysis.count,
+				channels: markers.map((name) => {
+					const c = analysis.channels.find((c) => c.name === name);
+					if (!c) throw new Error("Marker distribution unavailable");
+					return c;
+				}),
+			};
+			const turn: Inspection = plotTurn?.turn ?? {
+				question: "Show violin plots",
+				datasetKey: this.datasetKey,
+				requestedView: this.requestedView(activeSample),
+				answer: "",
+				model: null,
+				toolTrace: [],
+				local: null,
+			};
+			// Freeze this chart's inputs, measurement and view even if a later turn changes scope.
+			this.publishInspection({
+				...turn,
+				toolTrace: [...turn.toolTrace],
+				answer: violinSummary(plot),
+				violin: plot,
+			});
+			turn.violin = plot;
+			if (view === this.dockRevision) {
+				this.setDock("answer");
+				this.el("voice-sheet").scrollTop = 0;
+				this.status("");
+			}
+			return {
+				status: view === this.dockRevision ? "rendered" : "saved_in_answers",
+				kind: "violin",
+				name: plot.title,
+				count: plot.count,
+				scope: plot.scope,
+				inputs,
+				markers: plot.channels.map(({ name, finiteCount, missingCount, median }) => ({
+					name,
+					finiteCount,
+					missingCount,
+					approximateMedian: median,
+				})),
+				domain: "display-transformed",
+				inference: "descriptive only",
+			};
+		}
 		if (name === "inspect_view") {
 			await this.highlightTail;
 			signal.throwIfAborted();
@@ -1177,6 +1272,55 @@ export class DemoPanel {
 			if (!this.controller.signal.aborted) this.root.inert = false;
 		}
 	}
+	private requestedView(sampleIndex: number | null): Inspection["requestedView"] {
+		return {
+			sampleIndex,
+			name:
+				sampleIndex === null
+					? "All samples"
+					: (this.workspace.samples[sampleIndex]?.name ?? "Unknown sample"),
+		};
+	}
+	private publishInspection(turn: Inspection) {
+		const list = this.el("demo-inspections"),
+			field = this.el("demo-prompt") as HTMLTextAreaElement;
+		if (list.childElementCount + this.el("older-inspections").childElementCount >= 64)
+			throw new DemoToolError(
+				"answer_limit",
+				"Answer history is full. Download reviews before resetting.",
+			);
+		if (list.firstElementChild) {
+			this.el("older-inspections").prepend(list.firstElementChild);
+			const history = this.el("answer-history") as HTMLDetailsElement;
+			history.hidden = false;
+			history.open = false;
+		}
+		list.prepend(
+			reviewCard(
+				turn,
+				(prompt) => {
+					if (this.dictation.busy || field.value.trim()) {
+						this.status("Finish your current draft before using a review note.");
+						return;
+					}
+					if (prompt.length > field.maxLength) {
+						this.status(
+							"Question plus correction is too long. Shorten the note or enter a shorter follow-up.",
+						);
+						return;
+					}
+					field.value = prompt;
+					this.setDock("compose");
+					field.focus();
+					this.status("Edit the follow-up, then ask when ready.");
+				},
+				(target) => {
+					void this.toggleDictation(target);
+				},
+				this.speechConfigured === true,
+			),
+		);
+	}
 	private async ask() {
 		if (this.lifecycleBusy || this.dictation.busy || this.asking) return;
 		const field = this.el("demo-prompt") as HTMLTextAreaElement,
@@ -1207,6 +1351,7 @@ export class DemoPanel {
 			);
 			return;
 		}
+		const memoryPlot = requestsCompanionMemoryPlot(question);
 		const local = workspaceQuestion(
 			question,
 			this.workspace.samples,
@@ -1216,16 +1361,10 @@ export class DemoPanel {
 		const turn: Inspection = {
 			question,
 			datasetKey: this.datasetKey,
-			requestedView: {
-				sampleIndex: active,
-				name:
-					active === null
-						? "All samples"
-						: (this.workspace.samples[active]?.name ?? "Unknown sample"),
-			},
+			requestedView: this.requestedView(active),
 			answer: local?.answer ?? "",
 			local,
-			model: local ? null : this.modelName,
+			model: local || memoryPlot ? null : this.modelName,
 			toolTrace: [],
 		};
 		if (local?.rows.length)
@@ -1243,8 +1382,18 @@ export class DemoPanel {
 		send.disabled = true;
 		this.setAsking(true);
 		this.setDock("working");
+		const plotTurn = { turn, view: uiRevision, sampleRevision };
 		try {
-			if (!local) {
+			if (memoryPlot) {
+				this.status("Drawing memory T-cell distributions…");
+				await this.invoke(
+					"show_violin_plots",
+					companionMemoryPlot(this.references),
+					this.operation.signal,
+					undefined,
+					plotTurn,
+				);
+			} else if (!local) {
 				if (!this.agent.connected) {
 					if (!this.agentConfigured) {
 						this.status(
@@ -1269,7 +1418,7 @@ export class DemoPanel {
 				await this.agent.ask(
 					question,
 					{ ...this.context(), previousInspection: this.lastInspection },
-					(name, input, signal) => this.invoke(name, input, signal),
+					(name, input, signal) => this.invoke(name, input, signal, undefined, plotTurn),
 					(event) => {
 						observeTurn(turn, event);
 						this.activity(event);
@@ -1281,42 +1430,13 @@ export class DemoPanel {
 						"The sample changed during this answer. See tool activity; repeat in a stable sample view before reviewing.",
 					);
 			}
-			if (list.firstElementChild) {
-				this.el("older-inspections").prepend(list.firstElementChild);
-				const history = this.el("answer-history") as HTMLDetailsElement;
-				history.hidden = false;
-				history.open = false;
-			}
-			list.prepend(
-				reviewCard(
-					turn,
-					(prompt) => {
-						if (this.dictation.busy || field.value.trim()) {
-							this.status("Finish your current draft before using a review note.");
-							return;
-						}
-						if (prompt.length > field.maxLength) {
-							this.status(
-								"Question plus correction is too long. Shorten the note or enter a shorter follow-up.",
-							);
-							return;
-						}
-						field.value = prompt;
-						this.setDock("compose");
-						field.focus();
-						this.status("Edit the follow-up, then ask when ready.");
-					},
-					(target) => {
-						void this.toggleDictation(target);
-					},
-					this.speechConfigured === true,
-				),
-			);
+			if (!turn.violin) this.publishInspection(turn);
+
 			if (field.value.trim() === question) field.value = "";
 			this.lastInspection = {
 				question: turn.question,
 				requestedView: turn.requestedView,
-				answer: turn.answer.slice(0, 4000),
+				answer: (turn.violin ? violinSummary(turn.violin) : turn.answer).slice(0, 4000),
 			};
 			if (uiRevision === this.dockRevision) {
 				this.setDock("answer");

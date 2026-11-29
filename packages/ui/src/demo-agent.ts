@@ -28,6 +28,7 @@ const TOOLS = new Set([
 	"inspect_dataset",
 	"list_populations",
 	"inspect_population",
+	"show_violin_plots",
 	"create_population",
 	"rename_population",
 	"delete_population",

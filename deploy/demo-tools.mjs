@@ -19,6 +19,14 @@ export const DEMO_TOOLS = [
 	),
 	tool("inspect_dataset", "Inspect aggregate demo dataset metadata, not raw events.", object({})),
 	tool(
+		"show_violin_plots",
+		"Draw violin plots in the answer sheet now, without changing the map. Supply 1–8 population ids (a deduplicated union) and 1–3 exact marker names chosen for the question. Scope is the current sample intersected with saved scopes. Returns a chart receipt; no hypothesis test is performed.",
+		object({
+			ids: { type: "array", minItems: 1, maxItems: 8, items: populationId },
+			markers: { type: "array", minItems: 1, maxItems: 3, items: string },
+		}),
+	),
+	tool(
 		"list_populations",
 		"List saved populations and imported references, with directly inspectable ids. Use ref:<index> for references and all for the dataset baseline.",
 		object({}),

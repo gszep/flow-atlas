@@ -4,6 +4,12 @@ Append-only. Each entry: what was decided, why, and what evidence it rests on. M
 **measured** (we ran it), **verified** (primary source read), or **unverified** (secondary source only).
 Earlier decisions in `HANDOFF.md` remain in force unless superseded here.
 
+## Chart requests show the chart
+
+**Decision:** show scoped violin plots in the answer sheet, not only in workspace tools. Reuse the browser's 128-bin WebGPU histograms; put the selection definition and numerical caveats under **Basis**. Feature markers relevant to the question rather than rank pooled events by apparent significance. A descriptive violin has no comparator or independent-replicate test.
+
+**Verified:** CD45RA and CCR7 are the gating axes for the seven named memory leaves inspected in the pinned workspace. **Measured:** a mobile-sized WebGPU browser showed the two marker distributions for their 1,367,508-event union, and 53,278 events after switching to the first sample. Neither count is embedded in the chart code. **Unverified:** independent biological validity or differential expression.
+
 **Voice dock follow-up — measured:** a pending request exposed two Stop buttons; hiding the sheet also changed the remaining icon back to a mic while it still cancelled the request. Use the request state, not sheet visibility, to draw one stop square. In a synthetic browser turn it remained keyboard-operable after dismissal and cancelled without requesting the microphone. Capture startup and scientific processing are unchanged.
 
 ## 2026-11-27 — Capture speech before connecting transcription
