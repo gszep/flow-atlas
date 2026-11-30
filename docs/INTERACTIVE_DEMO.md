@@ -29,6 +29,8 @@ The runner executes the current metadata-question code against the saved input s
 
 ## Distribution and state contract
 
+Legend counts cover **all workspace samples**, even when only one sample is displayed. New analyses use the selected sample index, not an inferred patient identity; saved selections retain their original scope. Display filters do not change source events or the embedding, and group/population filters do not limit statistics. If an eligible nonempty sample has skipped gates or lacks a uniquely evaluated reference leaf, coverage is unknown: the legend omits its count and a reference analysis in that scope refuses to report a measurement. An empty sample intersection is a known zero.
+
 `show_violin_plots` draws 1–3 markers for the deduplicated union of 1–8 populations in sample scope without changing the map. WebGPU computes membership, finite counts, extrema and 128-bin histograms over all events in bounded windows. Each marker has its own display-transformed scale and approximate binned median. Missing values are reported, not zero-filled. These distributions do not test significance, measure raw fluorescence, or apply additional compensation.
 
 Selections are definition-only in-memory objects bound to the current dataset/embedding

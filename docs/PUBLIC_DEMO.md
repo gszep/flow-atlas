@@ -5,17 +5,7 @@ It serves the browser prototype and the user-authorized publication companion da
 The public entry automatically downloads the companion, shows a centered loading
 bar, trains on up to 100,000 events and projects the complete dataset with minimal controls.
 This is separate from the local agent studio described in `DELIVERY.md`.
-The interactive population/dictation demo is described in `INTERACTIVE_DEMO.md`.
-The sample selector filters the map by the workspace sample index without inferring
-patient identity; group and population filters still apply. It does not alter source
-events or the embedding. New lasso analyses capture the selected sample; saved
-selections retain their original sample scope. Group/population display filters do
-not constrain statistics. The interface identifies the companion
-as pre-compensated and does not claim that controls or cleanup history are verified.
-Reference-population counts are omitted, and reference-based analyses reject, when
-any eligible sample has skipped gates, a missing reference gate, or ambiguous gate
-names. This conservative policy may reject usable populations; it does not treat
-unknown membership as zero. Empty sample intersections remain valid empty selections.
+For voice controls, violin plots and the difference between legend totals and selected-sample measurements, see the [interactive guide](INTERACTIVE_DEMO.md#distribution-and-state-contract). The companion is pre-compensated; the demo does not verify its controls or cleanup history.
 
 ## Automatic GitHub deployment
 
@@ -162,8 +152,7 @@ acceptance condition from a successful Cloud Run deployment.
 ## Acceptance and rollback
 
 Before publishing, run the affected UI build/typecheck, scoped checks and visual
-QA of automatic loading, progress/error states, sampled-map controls and responsive layout and the unsupported
-WebGPU message. Confirm that the staged package contains only intended public files.
+QA of loading, progress/error states, full-map controls, responsive layout and the unsupported-WebGPU message. Confirm that the staged package contains only intended public files.
 Completed changes from the authorized collaborators are pushed to `main` after checks;
 GitHub Actions deploys the accepted revision. Follow that run through served acceptance.
 

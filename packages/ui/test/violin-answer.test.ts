@@ -17,10 +17,7 @@ const names = [
 	"CD4 | EM",
 	"CD8 | EMRA",
 ];
-const refs = referencePopulations(
-	names,
-	names.map(() => null),
-);
+const refs = referencePopulations(names, [{ count: 100, skippedGateCount: 1, gateCounts: [] }]);
 describe("focused violin requests", () => {
 	it("recognizes the dictated request without swallowing a comparison, marker, or subset qualifier", () => {
 		expect(requestsCompanionMemoryPlot("Show me the Violin plots. For the memory cells.")).toBe(

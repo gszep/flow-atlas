@@ -5,12 +5,7 @@ import { type DemoPopulation, DemoPopulations, populationName } from "./demo-pop
 import { DemoToolError } from "./demo-tool-errors.js";
 import { Dictation } from "./dictation.js";
 import { type Inspection, observeTurn } from "./inspection-review.js";
-import {
-	type ReferencePopulation,
-	referencePopulations,
-	resolvePopulation,
-} from "./population-lookup.js";
-import { referenceCoverage } from "./reference-coverage.js";
+import { type ReferencePopulation, resolvePopulation } from "./population-lookup.js";
 import type { PointRenderer } from "./renderer.js";
 import { reviewCard } from "./review-card.js";
 import {
@@ -94,12 +89,12 @@ export class DemoPanel {
 	private displayRevision = 0;
 	private highlightTail: Promise<void> = Promise.resolve();
 	private highlightRequest: AbortController | null = null;
-	private references: ReferencePopulation[];
 	private readonly analysisCache = new Map<string, SelectionAnalysis>();
 
 	constructor(
 		private readonly device: GPUDevice,
 		private readonly workspace: LoadedWorkspace,
+		private readonly references: readonly ReferencePopulation[],
 		private readonly renderer: PointRenderer,
 		private readonly colors: GPUBuffer,
 		maxBinding: number,
@@ -116,10 +111,6 @@ export class DemoPanel {
 		this.mapStatus.className = "map-agent-status";
 		this.mapStatus.setAttribute("role", "status");
 		this.mapStatus.textContent = "Map ready";
-		this.references = referencePopulations(
-			workspace.populations,
-			workspace.populations.map((name) => referenceCoverage(workspace.samples, name)),
-		);
 		this.root.innerHTML = `<section id="voice-sheet" aria-label="Ask the map" inert aria-hidden="true">
 		<header><span id="sheet-label">Ask the map</span><button type="button" id="sheet-close" aria-label="Return to map">×</button></header>
 		<p id="demo-status" role="status" aria-live="polite"></p>

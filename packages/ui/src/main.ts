@@ -8,12 +8,12 @@ import {
 } from "./computation.js";
 import { DemoPanel } from "./demo-panel.js";
 import { createLoadGate, downloadPresentation } from "./loading.js";
+import { type ReferencePopulation, referencePopulations } from "./population-lookup.js";
 import {
 	downloadPublicationFiles,
 	loadPublicationManifest,
 	PUBLICATION_EMBED_OPTIONS,
 } from "./publication.js";
-import { referenceCoverage } from "./reference-coverage.js";
 import { renderBatches } from "./render-budget.js";
 import { PointRenderer } from "./renderer.js";
 import { sampleVisible as isSampleVisible } from "./sample-filter.js";
@@ -327,7 +327,7 @@ async function main() {
 				});
 		}
 	}
-	function buildLegend() {
+	function buildLegend(references: readonly ReferencePopulation[]) {
 		if (!ws) return;
 		const omitted = ws.samples.reduce((sum, sample) => sum + (sample.skippedGateCount ?? 0), 0);
 		const unevaluated = ws.samples.filter((sample) => sample.skippedGateCount === null).length;
@@ -362,7 +362,7 @@ async function main() {
 			selected: (name: string, index: number) => boolean,
 			toggle: (name: string, index: number) => void,
 			setColor: (name: string, index: number, value: string) => void,
-			count: (name: string) => number | undefined,
+			count: (name: string, index: number) => number | null | undefined,
 		) => {
 			const heading = document.createElement("h3"),
 				button = document.createElement("button"),
@@ -391,11 +391,11 @@ async function main() {
 					label.textContent = name;
 					label.setAttribute("aria-pressed", String(selected(name, index)));
 					item.append(input, label);
-					const value = count(name);
-					if (value !== undefined) {
+					const value = count(name, index);
+					if (value != null) {
 						const number = document.createElement("span");
 						number.className = "count";
-						number.title = "Sampled event count";
+						number.title = "Event count across all workspace samples";
 						number.textContent = value.toLocaleString();
 						item.append(number);
 					}
@@ -420,7 +420,7 @@ async function main() {
 		};
 		section(
 			"Populations",
-			[...ws.populations, "Unlabelled"],
+			[...references.map((r) => r.name), "Unlabelled"],
 			(_, i) => popColors[i] ?? DEFAULT_COLOR,
 			(_, i) => (i < popColors.length ? popSelected.has(i) : unlabelledSelected),
 			(_, i) => {
@@ -432,7 +432,7 @@ async function main() {
 			(_, i, value) => {
 				if (i < popColors.length) popColors[i] = value;
 			},
-			(name) => referenceCoverage(ws?.samples ?? [], name) ?? undefined,
+			(_, i) => references[i]?.count,
 		);
 		for (const [title, items] of [
 			["Conditions", ws.conditions],
@@ -584,7 +584,8 @@ async function main() {
 				ws.n,
 				ws.bounds as NonNullable<typeof ws.bounds>,
 			);
-			buildLegend();
+			const references = referencePopulations(ws.populations, ws.samples);
+			buildLegend(references);
 			await recolor();
 			const error = await device.popErrorScope();
 			scopeOpen = false;
@@ -670,6 +671,7 @@ async function main() {
 			demo = new DemoPanel(
 				device,
 				ws,
+				references,
 				renderer,
 				colorBuf,
 				computeBinding,

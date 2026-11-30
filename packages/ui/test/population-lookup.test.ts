@@ -10,14 +10,39 @@ const refs = referencePopulations(
 			({ 18: "CD8 | CM", 19: "CD8 | EM", 20: "CD8 | EMRA", 21: "CD8 | Naive" })[i] ??
 			`Population ${i}`,
 	),
-	Array(23).fill(100),
+	[],
 );
 it("keeps incomplete and absent reference counts unknown, not zero", () => {
-	expect(referencePopulations(["a", "b", "c"], [null, 0])).toMatchObject([
+	const samples = [
+		{
+			count: 3,
+			skippedGateCount: 0,
+			gateCounts: [
+				{ name: "a", isLeaf: true, count: null },
+				{ name: "b", isLeaf: true, count: 0 },
+			],
+		},
+	];
+	expect(referencePopulations(["a", "b", "c"], samples)).toMatchObject([
 		{ count: null },
 		{ count: 0 },
 		{ count: null },
 	]);
+});
+it("binds whole-workspace counts to the workspace order; an incomplete sample is not zero", () => {
+	const sample = (n: number) => ({
+		count: 10,
+		skippedGateCount: 0,
+		gateCounts: [{ name: "leaf", isLeaf: true, count: n }],
+	});
+	const samples = [sample(2), sample(3)];
+	expect(referencePopulations(["missing", "leaf"], samples)).toEqual([
+		{ id: "ref:0", index: 0, name: "missing", count: null },
+		{ id: "ref:1", index: 1, name: "leaf", count: 5 },
+	]);
+	expect(
+		referencePopulations(["leaf"], [...samples, { ...sample(0), skippedGateCount: 1 }])[0]?.count,
+	).toBeNull();
 });
 it("every advertised CD8 reference is inspectable by canonical id and legacy index", () => {
 	for (const index of [18, 19, 20, 21]) {

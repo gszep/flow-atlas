@@ -1,5 +1,6 @@
 import type { DemoPopulation } from "./demo-populations.js";
 import { DemoToolError } from "./demo-tool-errors.js";
+import { type ReferenceCoverageSample, referenceCoverage } from "./reference-coverage.js";
 import type { SelectionSpec } from "./selection-engine.js";
 
 export interface ReferencePopulation {
@@ -17,14 +18,14 @@ export interface PopulationTarget {
 	reference?: ReferencePopulation;
 }
 export function referencePopulations(
-	names: string[],
-	counts: Array<number | null>,
+	names: readonly string[],
+	samples: readonly ReferenceCoverageSample[],
 ): ReferencePopulation[] {
 	return names.map((name, index) => ({
 		id: `ref:${index}`,
 		index,
 		name,
-		count: counts[index] ?? null,
+		count: referenceCoverage(samples, name),
 	}));
 }
 export function resolvePopulation(
