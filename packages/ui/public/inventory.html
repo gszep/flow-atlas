@@ -1,37 +1,20 @@
-<!doctype html>
-<html lang="en">
-<head>
-	<meta charset="utf-8">
-	<meta name="viewport" content="width=device-width, initial-scale=1">
-	<title>Human cytometry data — FlowAtlas</title>
-	<style>
-		:root { color-scheme: dark; font: 16px/1.55 system-ui, sans-serif; background: #111923; color: #e7eef5; }
-		body { max-width: 48rem; margin: 0 auto; padding: 1.25rem; }
-		h1, h2 { line-height: 1.2; } h1 { font-size: 1.9rem; } h2 { margin-top: 2rem; font-size: 1.25rem; }
-		a { color: #9de1fa; } .summary { border-left: 4px solid #8fd3e7; padding: .1rem 1rem; background: #1b2b39; }
-		li { margin: .65rem 0; } small { color: #b7c8d6; } code { overflow-wrap: anywhere; }
-	</style>
-</head>
-<body>
-	<main>
-		<h1>Human cytometry data: first verified checks</h1>
-		<p><small>FlowAtlas · 26 November 2026 · A partial inventory, not an exhaustive survey</small></p>
-		<div class="summary"><p><strong>Bottom line:</strong> We found one open human dataset with a downloadable sample, a single-stain control and a workspace. The files open, but their gate/channel mismatch prevents a trustworthy end-to-end replay today. We cannot yet estimate the proportion of datasets available before versus after cleanup or compensation.</p></div>
-		<h2>What we inspected</h2>
-		<p>The first FlowRepository screen covered 19 records: 11 had human support, four were from a mixed-species study with the individual species unresolved, two had unknown species and two were nonhuman. This is not the full OMIP collection, and records or files are not counts of independent patients.</p>
-		<ul>
-			<li><strong>Human whole blood, 25 markers:</strong> The <a href="https://doi.org/10.5281/zenodo.21869988">open Zenodo deposit</a> supplied a sample with 181,661 events, one APC single-stain file and a workspace. The workspace names the sample and contains 56 gate definitions with reported counts. These are existing reference gates, not independently verified ground truth.</li>
-			<li><strong>Important compatibility gap:</strong> 51 of those 56 gates name at least one <code>Comp-</code> channel not present under that name in the sample's FCS channel list. The workspace contains compensation-matrix definitions, and the sample metadata says “APPLY COMPENSATION: TRUE”, but neither observation alone establishes the stored values or the correct matrix application. The binding and numerical context need verification before replaying the gates.</li>
-			<li><strong>Human myeloid data, <a href="https://flowrepository.org/id/FR-FCM-ZYGY">FR-FCM-ZYGY</a>:</strong> The repository listing advertises three biological samples, 18 FMO files, 18 stained compensation controls, one unstained control and a workspace. These are listing claims: the files and gate contents have not been retrieved or verified. Direct downloads redirected to login; anonymous archive download requires a CAPTCHA.</li>
-			<li><strong>Other candidates:</strong> Human OMIP-040 and OMIP-044 list compensation controls and other promising files; OMIP-023 lists two workspaces. File contents, exact processing and whether usable labels or matched controls are included remain unknown.</li>
-		</ul>
-		<h2>Processing-stage evidence</h2>
-		<p>The open whole-blood sample's processing state and anomaly-filtering history remain <strong>unknown</strong>; a compensation-related keyword is not proof of the values stored. The single-stain file contains a spillover keyword, but this does not establish that it is the correct control for the sample. No FMO file from that deposit was verified. None of these observations establishes pre/post-unmixing availability.</p>
-		<h2>What the current map can and cannot do</h2>
-		<p>The existing publication map projects all its input events and can display one workspace sample at a time. New lasso analyses use that selected sample; saved selections retain their original scope. Group and population display filters do not restrict statistics. SOM training still uses a strided subset targeting 100,000 events. Sample names are not automatically patient identities. It does not yet provide validated automatic phenotypes, control-aware cleanup or a complete expert-reviewed gating pipeline.</p>
-		<h2>Next verification</h2>
-		<p>Establish the whole-blood sample's acquisition/compensation context and the workspace's channel mapping before evaluating gates. For FlowRepository, use a securely authenticated download route or a user-completed CAPTCHA and verify actual files; the repository's expired TLS certificate means its listing and checksums could not be independently authenticated. Keep expert-selected test datasets held out once identified.</p>
-		<p><a href="./">Return to the FlowAtlas map</a></p>
-	</main>
-</body>
-</html>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Dataset survey · FlowAtlas</title><style>:root{color-scheme:dark}body{background:#111923;color:#e7eef5;font:16px/1.45 system-ui;margin:auto;max-width:58rem;padding:1rem}h1,h2{line-height:1.15}h2{font-size:1.2rem;margin-top:2rem}a{color:#9de1fa}table{width:100%;border-collapse:collapse;font-size:.92rem}th,td{text-align:left;vertical-align:top;padding:.55rem .3rem;border-bottom:1px solid #394654}thead{color:#a9dcd5}small{color:#c4cdd4}summary{cursor:pointer;font-weight:bold;padding:1rem 0}</style></head><body><main><small>FlowAtlas · Survey snapshot: November 2026</small><h1>Cytometry dataset survey</h1><table><thead><tr><th>Source</th><th>Scale</th><th>Evidence</th></tr></thead><tbody><tr><th><a href="/">FlowAtlas companion</a></th><td>33 samples<br>3,885,530 events</td><td>All events projected; pre-compensated. Control history unverified.</td></tr><tr><th><a href="https://doi.org/10.5281/zenodo.21869988">Whole blood · Zenodo</a></th><td>25 markers<br>181,661 sample events</td><td>1 sample, 1 single-stain control and workspace opened. 56 gates; replay not validated.</td></tr><tr><th>FlowRepository OMIP catalogue</th><td>18 records<br>512 listed FCS files</td><td>Listings only. File counts are not donor counts.</td></tr><tr><th><a href="https://flowrepository.org/id/FR-FCM-ZYGY">Human myeloid · ZYGY</a></th><td>3 biological samples listed</td><td>Outside the 18: 18 FMO, 18 stained controls, 1 unstained control and workspace listed; files not verified.</td></tr></tbody></table><h2>19 FlowRepository records screened</h2><p>11 supported as human · 4 mixed-study records with species unresolved · 2 unknown · 2 nonhuman</p><details><summary>Show all 19 records</summary><table><thead><tr><th>Repository record</th><th>Species evidence</th><th>FCS files listed</th></tr></thead><tbody><tr><th><a href="https://flowrepository.org/id/FR-FCM-ZZ2L">OMIP-014: 12-color HVTN ICS assay</a><br><small>FR-FCM-ZZ2L</small></th><td>Unknown</td><td>15</td></tr>
+<tr><th><a href="https://flowrepository.org/id/FR-FCM-ZZ2T">OMIP-016: Characterization of Antigen-Responsive macaque and human T-cells (Figure 1)</a><br><small>FR-FCM-ZZ2T</small></th><td>Mixed study</td><td>13</td></tr>
+<tr><th><a href="https://flowrepository.org/id/FR-FCM-ZZ2V">OMIP-016: Characterization of Antigen-Responsive macaque and human T-cells (Suppl Figure 9)</a><br><small>FR-FCM-ZZ2V</small></th><td>Mixed study</td><td>15</td></tr>
+<tr><th><a href="https://flowrepository.org/id/FR-FCM-ZZ3Z">OMIP-016: Characterization of Antigen-Responsive macaque and human T-cells (Online Figure 6)</a><br><small>FR-FCM-ZZ3Z</small></th><td>Mixed study</td><td>17</td></tr>
+<tr><th><a href="https://flowrepository.org/id/FR-FCM-ZZ3Y">OMIP-016: Characterization of Antigen-Responsive macaque and human T-cells (Online Fig 7&amp;8)</a><br><small>FR-FCM-ZZ3Y</small></th><td>Mixed study</td><td>23</td></tr>
+<tr><th><a href="https://flowrepository.org/id/FR-FCM-ZZ36">OMIP-018: Phenotyping with Chemokine Receptors</a><br><small>FR-FCM-ZZ36</small></th><td>Human</td><td>17</td></tr>
+<tr><th><a href="https://flowrepository.org/id/FR-FCM-ZZ74">OMIP-023: 10-Color, 13 antibody panel for in-depth phenotyping of human peripheral blood leukocytes</a><br><small>FR-FCM-ZZ74</small></th><td>Human</td><td>2</td></tr>
+<tr><th><a href="https://flowrepository.org/id/FR-FCM-ZZ9H">OMIP-021: Innate-like T-cell Panel</a><br><small>FR-FCM-ZZ9H</small></th><td>Unknown</td><td>16</td></tr>
+<tr><th><a href="https://flowrepository.org/id/FR-FCM-ZZAZ">OMIP-022: Exemplary Data for comprehensive assessment of antigen-specific human t-cell functionality and memory</a><br><small>FR-FCM-ZZAZ</small></th><td>Human</td><td>3</td></tr>
+<tr><th><a href="https://flowrepository.org/id/FR-FCM-ZZEB">OMIP-024: Pan-leukocyte immunophenotypic characterization of human PBMC subsets (18-color panel)</a><br><small>FR-FCM-ZZEB</small></th><td>Human</td><td>21</td></tr>
+<tr><th><a href="https://flowrepository.org/id/FR-FCM-ZZEC">OMIP-025: Evaluation of human T- and NK-cell responses including memory and follicular helper phenotype by intracellular cytokine staining</a><br><small>FR-FCM-ZZEC</small></th><td>Human</td><td>19</td></tr>
+<tr><th><a href="https://flowrepository.org/id/FR-FCM-ZZWU">OMIP-030: Characterization of eight major human CD4+ T helper subsets, including Tregs, via surface markers</a><br><small>FR-FCM-ZZWU</small></th><td>Human</td><td>1</td></tr>
+<tr><th><a href="https://flowrepository.org/id/FR-FCM-ZZK4">OMIP-028: Rhesus macaque NK cell subset</a><br><small>FR-FCM-ZZK4</small></th><td>Nonhuman</td><td>16</td></tr>
+<tr><th><a href="https://flowrepository.org/id/FR-FCM-ZZX9">OMIP-035: Nonhuman Primate NK cell functional assay</a><br><small>FR-FCM-ZZX9</small></th><td>Nonhuman</td><td>29</td></tr>
+<tr><th><a href="https://flowrepository.org/id/FR-FCM-ZZQP">OMIP-036: Coinhibitory Receptors</a><br><small>FR-FCM-ZZQP</small></th><td>Human</td><td>247</td></tr>
+<tr><th><a href="https://flowrepository.org/id/FR-FCM-ZYY6">OMIP-039: Detection and analysis of human adaptive NKG2C+ natural killer cells</a><br><small>FR-FCM-ZYY6</small></th><td>Human</td><td>13</td></tr>
+<tr><th><a href="https://flowrepository.org/id/FR-FCM-ZY6D">OMIP-040: Henry et al - CytoPartA - 2017 - huEpi</a><br><small>FR-FCM-ZY6D</small></th><td>Human</td><td>9</td></tr>
+<tr><th><a href="https://flowrepository.org/id/FR-FCM-ZYC2">OMIP-044: 28-color immunophenotyping of the human DC compartment</a><br><small>FR-FCM-ZYC2</small></th><td>Human</td><td>36</td></tr>
+<tr><th><a href="https://flowrepository.org/id/FR-FCM-ZYGY">OMIP: Maturation and Polarization Markers of Human Myeloid Subsets Suitable for Myelopoiesis Study or Differentiation of Myeloid Neoplasms</a><br><small>FR-FCM-ZYGY</small></th><td>Human</td><td>Unknown</td></tr>
+</tbody></table></details><small>Historical listing counts, not independently verified file contents. Records can describe figures from the same study.</small></main></body></html>
