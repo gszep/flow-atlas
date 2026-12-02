@@ -25,7 +25,7 @@ pnpm --filter @flow-atlas/ui dev  # UI development server
 ```
 
 The map requires WebGPU. For the runnable demo with its pinned companion, see
-[Build and stage](docs/PUBLIC_DEMO.md#build-and-stage); query parameters do not select a dataset.
+[Build and stage](docs/PUBLIC_DEMO.md#build-and-stage); Vite serves the UI, not local oracle files.
 
 For agent-driven native analysis, use the local studio workflow in
 `packages/host/README.md`. Build, served-version acceptance and rollback are
