@@ -4,7 +4,7 @@ import type { SelectionAnalysis, SelectionSpec } from "./selection-engine.js";
 
 // Only for the pinned publication companion: these existing seven leaf gates use
 // CD45RA and CCR7. This is a display shortcut, not a phenotype classifier.
-const memoryLeaves = [
+export const memoryLeaves = [
 	"CD4 | CM",
 	"CD4 | EM",
 	"CD4 | EMRA",

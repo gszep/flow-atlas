@@ -1,5 +1,6 @@
-import { createStorage, readback, type Window, windows } from "@flow-atlas/compute";
+import { createStorage, readback, upload, type Window, windows } from "@flow-atlas/compute";
 import { DemoToolError } from "./demo-tool-errors.js";
+import memorySource from "./memory-map.wgsl?raw";
 import { eligibleSamples, hasKnownReferenceCoverage } from "./reference-coverage.js";
 import distributionSource from "./selection-distribution.wgsl?raw";
 import highlightSource from "./selection-highlight.wgsl?raw";
@@ -161,6 +162,7 @@ function decodeOrdered(value: number) {
 /** One invocation at a time; no masks or event copies are retained between selections. */
 export class SelectionEngine {
 	private readonly membership: Kernel;
+	private memoryKernel?: Kernel;
 	private readonly distribution: Kernel;
 	private readonly highlighting: Kernel;
 	private readonly combining: Kernel;
@@ -432,6 +434,77 @@ export class SelectionEngine {
 
 	private window(buffer: GPUBuffer, chunk: Window, stride = 4): Binding {
 		return { buffer, offset: chunk.start * stride, size: chunk.count * stride };
+	}
+
+	/** The base alpha already encodes sample, population and other visibility controls. */
+	memoryMap(
+		gates: readonly { index: number; packed: number }[],
+		bounds: NonNullable<LoadedWorkspace["bounds"]>,
+		base: GPUBuffer,
+		output: GPUBuffer,
+		side: number,
+		signal: AbortSignal,
+	) {
+		return this.exclusive(async () => {
+			const { embedding, labels, words, populations } = this.workspace;
+			if (
+				!embedding ||
+				gates.length < 1 ||
+				gates.length > 7 ||
+				gates.some(
+					(g) => !Number.isInteger(g.index) || g.index < 0 || g.index >= populations.length,
+				) ||
+				side !== 32 ||
+				base === output
+			)
+				throw new Error("Invalid memory map");
+			this.memoryKernel ??= this.kernel(
+				memorySource,
+				[true, true, true, false, true, false],
+				[true, true, true, true, false, false],
+			);
+			const table = new Uint32Array(gates.flatMap((g) => [g.index, g.packed]));
+			const dictionary = upload(this.device, table);
+			const summary = createStorage(this.device, (1 + gates.length * side * side) * 4);
+			const uniform = this.device.createBuffer({
+				size: 32,
+				usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST,
+			});
+			try {
+				const u = new Uint32Array(8);
+				u.set([0, words, gates.length, side]);
+				new Float32Array(u.buffer, 16).set([
+					bounds.minX,
+					bounds.minY,
+					bounds.maxX - bounds.minX,
+					bounds.maxY - bounds.minY,
+				]);
+				for (const [k, chunk] of this.chunks.entries()) {
+					u[0] = chunk.count;
+					await this.dispatch(
+						this.memoryKernel,
+						uniform,
+						u,
+						[
+							this.window(labels, chunk, words * 4),
+							this.window(embedding, chunk, 8),
+							this.window(base, chunk),
+							this.window(output, chunk),
+							{ buffer: dictionary, size: table.byteLength },
+							{ buffer: summary, size: summary.size },
+						],
+						chunk.count,
+						signal,
+						(k + 1) % 8 === 0,
+					);
+				}
+				return await readback(this.device, summary, Uint32Array);
+			} finally {
+				dictionary.destroy();
+				summary.destroy();
+				uniform.destroy();
+			}
+		});
 	}
 
 	analyze(spec: SelectionSpec, options: { signal?: AbortSignal } = {}): Promise<SelectionAnalysis> {

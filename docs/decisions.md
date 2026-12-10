@@ -1999,3 +1999,20 @@ the declared split. Undefined metrics remain absent (`null`), not perfect scores
 **Verified:** the count replay consumes sample/count assertions, not event labels.
 **Unverified:** label provenance, independence, expert agreement and candidate
 performance on any private cohort. Only synthetic inputs exercise the new scorer.
+
+## 2026-12-10 — Highlight observed memory labels, not inferred clusters
+
+“Highlight the memory cells” is a reversible map command, not a request to
+create gates. Use the companion’s existing CD4/CD8 CM, EM and EMRA and Treg
+Memory references. Ignore ambiguous names; do not classify unlabelled events.
+Count the union of visible member events once, while allowing overlapping
+memberships in each reference’s density overlay. Higher-priority (later) colors
+win only for drawing. One windowed GPU pass colors visible points and reduces
+each label to 32×32 bins inside the map bounds. JavaScript draws level sets at
+18% of the smoothed peak and anchors names near occupied peaks; these outlines
+indicate concentrations, not membership boundaries. No reference gates change.
+
+**Verified:** the pinned WSP contains the seven named leaf gates in every sample.
+The separate `CD4 | Memory` parent has descendants and no stored event bit;
+its count is not added, and its mask is not guessed. These are memberships
+evaluated from imported definitions, not independent expert event annotations.

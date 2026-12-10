@@ -5,7 +5,16 @@ import { type DemoPopulation, DemoPopulations, populationName } from "./demo-pop
 import { DemoToolError } from "./demo-tool-errors.js";
 import { Dictation } from "./dictation.js";
 import { type Inspection, observeTurn } from "./inspection-review.js";
+import {
+	type DensityShape,
+	densityShape,
+	drawMemoryShapes,
+	gridSide,
+	memoryReferences,
+	wantsMemoryMap,
+} from "./memory-map.js";
 import { type ReferencePopulation, resolvePopulation } from "./population-lookup.js";
+import { referenceCoverage } from "./reference-coverage.js";
 import type { PointRenderer } from "./renderer.js";
 import { reviewCard } from "./review-card.js";
 import {
@@ -62,6 +71,9 @@ export class DemoPanel {
 	private readonly highlightSpare: GPUBuffer;
 	private activeHighlight: GPUBuffer | null = null;
 	private readonly mapStatus = document.createElement("div");
+	private readonly memoryChip = document.createElement("section");
+	private memoryActive = false;
+	private memoryShapes: (DensityShape & { name: string; color: string })[] = [];
 	private lastDisplay: { status: string; populationIds: string[]; error?: string } = {
 		status: "initial",
 		populationIds: [],
@@ -203,6 +215,16 @@ export class DemoPanel {
 		this.overlay.id = "selection-overlay";
 		this.overlay.setAttribute("aria-label", "Population selection overlay");
 		this.renderer.canvas.parentElement?.append(this.overlay);
+		this.memoryChip.className = "memory-chip";
+		this.memoryChip.hidden = true;
+		this.memoryChip.innerHTML =
+			'<details><summary aria-live="polite"></summary><p></p></details><button class="memory-clear" type="button" aria-label="Clear memory highlight">×</button>';
+		this.renderer.canvas.parentElement?.append(this.memoryChip);
+		this.memoryChip
+			.querySelector("button")
+			?.addEventListener("click", () => this.restoreInspection(), {
+				signal: this.controller.signal,
+			});
 		this.renderer.onViewChange = () => this.drawOverlay();
 		const bind = (id: string, event: string, callback: EventListener) =>
 			this.el(id).addEventListener(event, callback, { signal: this.controller.signal });
@@ -290,6 +312,10 @@ export class DemoPanel {
 			});
 		if (location.hash === "#memory-violins") {
 			(this.el("demo-prompt") as HTMLTextAreaElement).value = memoryPlotQuestion;
+			void this.ask();
+		}
+		if (location.hash === "#memory-highlight") {
+			(this.el("demo-prompt") as HTMLTextAreaElement).value = "highlight the memory cells";
 			void this.ask();
 		}
 	}
@@ -440,6 +466,12 @@ export class DemoPanel {
 	}
 	onSampleChanged() {
 		this.sampleRevision++;
+		if (this.memoryActive) {
+			this.highlightRequest?.abort();
+			this.memoryShapes = [];
+			this.memoryChip.hidden = true;
+			this.drawOverlay();
+		}
 		this.status(
 			"New analyses use the selected sample. Saved selections retain their original scope; other display filters do not limit statistics.",
 		);
@@ -556,6 +588,13 @@ export class DemoPanel {
 		const shape = this.draft && polygon(this.draft.source);
 		if (shape?.kind === "polygon") add(shape.points, "#ffcc66");
 		if (this.drawing) add(this.drawing.points, "#ffffff");
+		drawMemoryShapes(
+			this.overlay,
+			this.memoryShapes,
+			(p) => this.renderer.dataToScreen(p),
+			this.renderer.canvas.clientWidth,
+			this.renderer.canvas.clientHeight,
+		);
 	}
 	private async inspectDraft(source: SelectionSpec) {
 		this.referenceFocus = null;
@@ -660,7 +699,19 @@ export class DemoPanel {
 			this.queueHighlight(null);
 		}
 	}
-	private queueHighlight(source: SelectionSpec | null) {
+	private queueHighlight(source: SelectionSpec | null, memory = false) {
+		this.memoryActive = memory;
+		this.memoryShapes = [];
+		this.memoryChip.hidden = !memory;
+		if (memory) {
+			const summary = this.memoryChip.querySelector("summary"),
+				details = this.memoryChip.querySelector("details"),
+				evidence = this.memoryChip.querySelector("p");
+			if (details) details.open = false;
+			if (summary) summary.textContent = "Highlighting memory cells…";
+			if (evidence) evidence.textContent = "Reading the visible events’ imported gate labels.";
+		}
+		this.drawOverlay();
 		this.highlightRequest?.abort();
 		const controller = new AbortController();
 		this.highlightRequest = controller;
@@ -679,6 +730,56 @@ export class DemoPanel {
 				if (source) layers.push({ source, color: pack(focused?.color ?? "#ffcc66") });
 				const target =
 					this.activeHighlight === this.highlight ? this.highlightSpare : this.highlight;
+				if (memory) {
+					const refs = memoryReferences(this.references),
+						bounds = this.workspace.bounds;
+					if (!refs.length || !bounds)
+						throw new Error("No unambiguous memory reference labels available.");
+					const summary = await this.engine.memoryMap(
+						refs,
+						bounds,
+						this.colors,
+						target,
+						gridSide,
+						signal,
+					);
+					signal.throwIfAborted();
+					await this.renderer.pause();
+					signal.throwIfAborted();
+					this.renderer.setColors(this.workspace.embedding as GPUBuffer, target, true);
+					this.activeHighlight = target;
+					await this.renderer.draw(true);
+					signal.throwIfAborted();
+					this.memoryShapes = refs.flatMap((r, i) => {
+						const shape = densityShape(
+							summary.subarray(1 + i * gridSide ** 2, 1 + (i + 1) * gridSide ** 2),
+							bounds,
+						);
+						return shape ? [{ ...shape, name: r.name, color: r.color }] : [];
+					});
+					this.drawOverlay();
+					const count = summary[0] ?? 0;
+					const sample = this.sampleScope(),
+						scope = this.requestedView(sample).name;
+					const unknownCoverage = refs.some(
+						(r) =>
+							referenceCoverage(
+								this.workspace.samples,
+								r.name,
+								sample === null ? null : [sample],
+							) === null,
+					);
+					const headline = `${count.toLocaleString()} visible memory cells`;
+					const summaryNode = this.memoryChip.querySelector("summary"),
+						evidenceNode = this.memoryChip.querySelector("p");
+					if (summaryNode) summaryNode.textContent = headline;
+					if (evidenceNode)
+						evidenceNode.textContent = `${scope} · Imported leaf gates: ${refs.map((r) => r.name).join(", ")}. Visible members count once. The CD4 | Memory parent has no stored event mask. Unlabelled cells are not classified. Outlines show dense regions, not new gates.${refs.length < 7 ? " Missing or ambiguous labels omitted." : ""}${unknownCoverage ? " Complete gate coverage is not established." : ""}`;
+					this.memoryChip.hidden = false;
+					this.mapStatus.textContent = headline;
+					this.lastDisplay = { status: "rendered", populationIds: refs.map((r) => r.id) };
+					return;
+				}
 				if (layers.length)
 					await this.engine.compose(layers, this.colors, target, signal, this.sampleScope());
 				if (ticket !== this.displayRevision || this.controller.signal.aborted) return;
@@ -703,6 +804,8 @@ export class DemoPanel {
 			})
 			.catch((e) => {
 				if (!signal.aborted) {
+					this.memoryActive = false;
+					this.memoryChip.hidden = true;
 					this.lastDisplay = { status: "failed", populationIds: [], error: errorText(e) };
 					this.status(errorText(e));
 					this.mapStatus.textContent = "Display update failed";
@@ -737,6 +840,10 @@ export class DemoPanel {
 		return this.displayState();
 	}
 	onColorsChanged() {
+		if (this.memoryActive) {
+			this.queueHighlight(null, true);
+			return;
+		}
 		this.queueHighlight(
 			this.selectedId
 				? this.store.get(this.selectedId).source
@@ -1357,6 +1464,21 @@ export class DemoPanel {
 			sampleRevision = this.sampleRevision;
 		if (!question) return;
 		const uiRevision = this.dockRevision;
+		if (wantsMemoryMap(question)) {
+			this.setDock("quiet");
+			this.queueHighlight(null, true);
+			await this.highlightTail;
+			if (this.memoryActive && !this.memoryChip.hidden) {
+				if (field.value.trim() === question) field.value = "";
+				this.lastInspection = {
+					question,
+					requestedView: this.requestedView(active),
+					answer: this.memoryChip.querySelector("summary")?.textContent ?? "",
+				};
+			} else if (this.lastDisplay.status === "failed" && uiRevision === this.dockRevision)
+				this.setDock("compose");
+			return;
+		}
 		if (/^(?:open|show) (?:map controls|workspace tools)[.!?]?$/i.test(question)) {
 			this.setDock("compose");
 			(this.el("demo-tools") as HTMLDetailsElement).open = true;
@@ -1623,6 +1745,7 @@ export class DemoPanel {
 		await this.highlightTail;
 		this.renderer.onViewChange = null;
 		this.overlay.remove();
+		this.memoryChip.remove();
 		this.mapStatus.remove();
 		const sidebar = document.getElementById("sidebar");
 		if (sidebar) document.getElementById("controls-stash")?.append(sidebar);

@@ -17,6 +17,12 @@ are new selections with an explicit parent reference. These exploratory embeddin
 selections are not raw-channel gates, and suggested biological names are not validated identities.
 Reference selections use existing imported WSP annotations; their reuse is not de novo discovery.
 
+Ask **“highlight the memory cells”** or open `/#memory-highlight` to see the visible members of the companion’s
+CD4/CD8 CM, EM and EMRA and Treg Memory gates directly on the map. The count
+does not double-count overlaps. Tap the count for the label basis, or **×** to
+restore your previous view. Contours track concentrations of labelled events;
+they may have separate islands and are not boundaries for classifying cells.
+
 ## Using a human correction to check the next version
 
 For a measured count table, **Download as checked** makes its counts explicit expectations. To record a disagreement, add a note and optionally specify a sample and expected whole count or `unknown`, then **Download correction**. On a candidate checkout (Node 24), run:

@@ -290,6 +290,42 @@ canvas {
 .map-agent-status {
 	color: #aabbcd;
 }
+.memory-chip:not([hidden]) {
+	position: absolute;
+	top: max(12px, env(safe-area-inset-top));
+	left: 12px;
+	max-width: min(360px, calc(100% - 24px));
+	box-sizing: border-box;
+	display: flex;
+	align-items: flex-start;
+	gap: 8px;
+	padding: 8px 10px 8px 14px;
+	border: 1px solid #477168;
+	border-radius: 14px;
+	background: #142520f5;
+	color: #eefaf6;
+	font-size: 14px;
+}
+.memory-chip summary {
+	cursor: pointer;
+	padding: 5px 0;
+	font-weight: 600;
+}
+.memory-chip p {
+	color: #cee0d9;
+	line-height: 1.45;
+	margin: 6px 0;
+}
+.memory-clear {
+	background: transparent;
+	color: inherit;
+	border: 0;
+	font-size: 20px;
+	cursor: pointer;
+}
+.memory-label {
+	font-weight: 650;
+}
 #selection-overlay {
 	position: absolute;
 	inset: 0;

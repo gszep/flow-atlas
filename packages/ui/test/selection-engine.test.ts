@@ -135,6 +135,24 @@ it("GPU selections cover bounded windows, nested label words, missing values, po
 			populations: Array.from({ length: 35 }, (_, i) => `Population ${i}`),
 		};
 		const engine = new SelectionEngine(device, ws, 128 * 1024 ** 2);
+		const surface = await engine.memoryMap(
+			[
+				{ index: 0, packed: 1 },
+				{ index: 33, packed: 2 },
+			],
+			{ minX: 0, minY: 0, maxX: 2, maxY: 2 },
+			source,
+			target,
+			32,
+			new AbortController().signal,
+		);
+		expect(surface[0]).toBe(3); // overlap counts once, invisible row 1 excluded, final window included
+		expect(surface.slice(1, 1025).reduce((a, b) => a + b, 0)).toBe(3);
+		expect(surface.slice(1025).reduce((a, b) => a + b, 0)).toBe(2);
+		const mapped = await readback(device, target, Uint32Array);
+		expect([mapped[0], mapped[1], mapped[2], mapped[tail]]).toEqual([
+			0xfe000002, 0x2b2522, 0xfe000001, 0xfe000002,
+		]);
 		const reference: SelectionSpec = { kind: "reference", population: 33 };
 		const scoped = intersectSelections(reference, { kind: "samples", indices: [1] });
 		const firstSample = ws.samples[0];
