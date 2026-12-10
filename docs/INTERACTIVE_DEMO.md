@@ -2,7 +2,7 @@
 
 ## Walkthrough
 
-1. Open the publication map. The idle view is the full canvas and one microphone button. Tap to record “How many events are in each sample?”, then tap **Stop & ask**. Only this explicit second tap can submit final speech. **Edit instead** keeps a draft; closing, timeout, cancellation or incomplete finalization never submits. Hold the microphone or press `/` to type, use workspace tools, or ask to “show map controls”. Press Escape to return to the map.
+1. Open the publication map. Tap the bottom microphone to record “How many events are in each sample?”. The map stays in view. The recording bar shows the microphone level and elapsed time. Tap **×** to discard the recording, the **pencil** to stop and edit, or the **up arrow** to send finalized speech. Only the arrow submits directly; timeout, cancellation and incomplete finalization never submit. Hold the microphone or press `/` to type or open workspace tools. Press Escape to cancel a recording or return to the map.
 2. Open **Workspace evidence** for the sample-by-sample numbers. **Count reference NAME** uses the selected scope; **Compare reference NAME** compares samples. Both require a unique imported reference name. Missing coverage is unknown, not a negative finding. These queries use loaded metadata and do not call the model.
 3. Ask **“Show me the violin plots for the memory cells”** or open `/#memory-violins`. The chart shows CD45RA and CCR7 for the selected sample or all samples without a model call. Open **Basis** for the gates and method. An open-ended follow-up uses the agent; the stop square cancels it even if the sheet is closed. Tool previews are not full receipts.
 4. Open **Check or correct this answer**. Dictate or type a note; **Use note in follow-up** creates an editable question, not an automatic submission. To keep or replay an assessment, explicitly download the review JSON. Reviews are not automatically collected or used for training.
@@ -136,3 +136,8 @@ Native-browser testing exercises actual lasso distributions, the live Claude Wor
 state sharing and reset. Browser audio acceptance uses synthetic EN/JA speech through a real
 MediaStream, AudioWorklet and the live relay/Worker; it does not prove physical microphone
 quality, actual-phone performance, or long-session recognition accuracy.
+
+To check the recording footer without a microphone, transcription charge or screenshot,
+run `node packages/ui/scripts/check-voice-footer.mjs <demo-url>` with headless Chrome
+and WebGPU available. It loads the map at 390 × 844, substitutes a synthetic microphone
+and relay responses, and checks cancel, edit, send and review-note behavior.

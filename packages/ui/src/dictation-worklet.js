@@ -8,6 +8,7 @@ class DictationProcessor extends AudioWorkletProcessor {
 		super();
 		this.frame = new DataView(new ArrayBuffer(3200));
 		this.count = 0;
+		this.sumSquares = 0;
 		this.weight = 0;
 		this.sum = 0;
 		this.ratio = sampleRate / 16000;
@@ -33,13 +34,16 @@ class DictationProcessor extends AudioWorkletProcessor {
 			return;
 		}
 		const buffer = this.frame.buffer.slice(0, this.count * 2);
-		this.port.postMessage({ type: "pcm", buffer }, [buffer]);
+		const level = Math.min(1, 2 * Math.sqrt(this.sumSquares / this.count));
+		this.port.postMessage({ type: "pcm", buffer, level }, [buffer]);
+		this.sumSquares = 0;
 		this.pending++;
 		this.count = 0;
 	}
 
 	output(value) {
 		const clipped = Math.max(-1, Math.min(1, value));
+		this.sumSquares += clipped * clipped;
 		this.frame.setInt16(this.count * 2, Math.round(clipped * (clipped < 0 ? 32768 : 32767)), true);
 		this.count++;
 		if (this.count === 1600) this.emit();

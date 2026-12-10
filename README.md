@@ -13,7 +13,7 @@ companion, trains the SOM on up to 100,000 events, and projects all events.
 Browser plots are not views of the separate host's analysis receipts or a claim
 of general FlowJo interpretation/biological fidelity.
 The companion contains 3,885,530 events across 33 FCS files. Once loaded, the
-map has one microphone button. [Tap to record, then tap **Stop & ask**](docs/INTERACTIVE_DEMO.md);
+map has one microphone button. [Tap to record, then cancel, edit or send from the bottom bar](docs/INTERACTIVE_DEMO.md);
 the mic does not wait for transcription to connect. Hold the button or press `/`
 for typing and workspace tools. Verified files and computed maps are cached in IndexedDB.
 Start with [`docs/HANDOFF.md`](docs/HANDOFF.md) and [`docs/decisions.md`](docs/decisions.md); agents read [`AGENTS.md`](AGENTS.md).

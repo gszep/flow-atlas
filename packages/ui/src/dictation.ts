@@ -3,6 +3,7 @@ export type DictationState = "idle" | "connecting" | "recording" | "finishing" |
 interface Options {
 	getToken: () => string | null | Promise<string | null>;
 	onText: (finalText: string, interimText: string) => void;
+	onFrame?: (level: number, samples: number) => void;
 	onState: (state: DictationState, message?: string) => void;
 }
 
@@ -297,6 +298,7 @@ export class Dictation {
 						return;
 					}
 					s.pcm.push(event.data.buffer);
+					this.options.onFrame?.(event.data.level, event.data.buffer.byteLength / 2);
 					node.port.postMessage({ type: "ack" });
 					this.pump(s);
 				} else if (event.data.type === "flushed") s.flush?.();

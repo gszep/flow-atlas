@@ -1972,3 +1972,18 @@ This removes bulk CI data traffic from the live demo without raising its paid re
 limits. The cache binds both manifest and archive descriptors. Small served-release
 checks still exercise the production domain. This is a CI input correction, not a
 claim to resolve every possible production memory-pressure cause.
+
+## 2026-12-10 — Adapt the voice footer, keep FlowAtlas speech admission
+
+Verified against the mobile/web client's `DictationOverlay`, `VolumeMeter` and
+`use-dictation-audio-source.web.ts`: use its cancel / meter and duration / edit /
+send layout, 44 px actions and doubled RMS signal mapping. Render those controls
+in the existing DOM rather than adding React Native, Reanimated and a daemon
+client to this static site. Measure the existing 100 ms PCM frames, not a second
+microphone stream. Recording does not open or replace the map sheet.
+
+Keep the already integrated Kotoleaf/Deepgram Nova-3 EN/JA path: the same-origin ticket,
+origin and session binding, no-store request and early capture remain unchanged.
+No public client calls an OpenCode server. Stop-to-edit and send both await the
+existing finalization guard; only send can ask. A review recording only edits
+its note. The agent model, workspace and review tools are unchanged.

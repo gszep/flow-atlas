@@ -488,13 +488,66 @@ canvas {
 #demo-inspections:empty {
 	display: none;
 }
-#demo-panel:not([data-view="listen"]) #edit-voice,
 #demo-panel:not([data-view="compose"]) #demo-send,
 #demo-panel:is([data-view="working"], [data-view="answer"]) #demo-prompt,
 #demo-panel:not([data-view="answer"]) #demo-inspections,
 #demo-panel:not([data-view="answer"]) #answer-history,
-#demo-panel:is([data-view="listen"], [data-view="working"]) #demo-tools {
+#demo-panel[data-view="working"] #demo-tools {
 	display: none;
+}
+#record-bar {
+	box-sizing: border-box;
+	display: flex;
+	align-items: center;
+	width: 100%;
+	gap: 8px;
+	padding: 6px 10px;
+	border-radius: 20px;
+	color: white;
+	background: #265dc0;
+	box-shadow: 0 3px 18px #0008;
+	pointer-events: auto;
+}
+#record-bar[hidden],
+#demo-panel #demo-dictate[hidden],
+#record-send[hidden] {
+	display: none;
+}
+#demo-panel #record-bar button {
+	width: 44px;
+	height: 44px;
+	border: 0;
+	border-radius: 50%;
+	font: 25px / 1 system-ui;
+	background: #ffffff30;
+	color: inherit;
+}
+#demo-panel #record-bar #record-send {
+	background: white;
+	color: #265dc0;
+}
+#record-meter {
+	display: flex;
+	gap: 4px;
+	align-items: center;
+	margin-left: auto;
+}
+#record-meter i {
+	width: 6px;
+	border-radius: 4px;
+	background: currentColor;
+	height: calc(8px + 24px * var(--level, 0));
+}
+#record-meter i:nth-child(2) {
+	height: calc(8px + 21px * var(--level, 0));
+}
+#record-meter i:nth-child(3) {
+	height: calc(8px + 18px * var(--level, 0));
+}
+#record-time {
+	margin-right: auto;
+	font-variant-numeric: tabular-nums;
+	font-size: 14px;
 }
 #demo-panel #demo-prompt:read-only {
 	background: transparent;

@@ -368,7 +368,7 @@ interface Processor {
 	process(inputs: Float32Array[][]): boolean;
 }
 function processor(rate: number) {
-	const messages: { type: string; buffer?: ArrayBuffer }[] = [];
+	const messages: { type: string; buffer?: ArrayBuffer; level?: number }[] = [];
 	let Constructor!: new () => Processor;
 	runInNewContext(readFileSync(new URL("../src/dictation-worklet.js", import.meta.url), "utf8"), {
 		sampleRate: rate,
@@ -392,6 +392,7 @@ describe("audio worklet PCM I/O", () => {
 		expect(messages.map((m) => m.type)).toEqual(["pcm", "flushed"]);
 		expect(messages[0]?.buffer?.byteLength).toBe(3200);
 		expect(new DataView(messages[0]?.buffer as ArrayBuffer).getInt16(3198, true)).toBe(8192);
+		expect(messages[0]?.level).toBeCloseTo(0.5);
 	});
 	it("emits 100ms little-endian PCM16 frames and flushes a partial before its ack", () => {
 		const { instance, messages } = processor(16000);
@@ -415,6 +416,7 @@ describe("audio worklet PCM I/O", () => {
 		expect(new DataView(messages[0]?.buffer as ArrayBuffer).getInt16(0, true)).toBe(16384);
 		instance.process([[new Float32Array(4800)]]);
 		expect(messages.map((m) => m.type)).toEqual(["pcm", "pcm"]);
+		expect(messages.map((m) => m.level)).toEqual([1, 0]);
 		for (let i = 0; i < 7; i++) instance.process([[new Float32Array(4800)]]);
 		expect(messages.map((m) => m.type)).toEqual([...Array(8).fill("pcm"), "overflow"]);
 		instance.port.onmessage({ data: { type: "flush" } });

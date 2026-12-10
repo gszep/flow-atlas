@@ -115,7 +115,7 @@ export class DemoPanel {
 		<header><span id="sheet-label">Ask the map</span><button type="button" id="sheet-close" aria-label="Return to map">×</button></header>
 		<p id="demo-status" role="status" aria-live="polite"></p>
 		<textarea id="demo-prompt" rows="2" maxlength="4000" placeholder="Ask about this map…" aria-label="Question about the data"></textarea>
-		<div class="demo-toolbar"><button id="demo-send" type="button">Ask</button><button id="edit-voice" type="button">Edit instead</button></div>
+		<div class="demo-toolbar"><button id="demo-send" type="button">Ask</button></div>
 		<div id="demo-inspections" aria-label="Answers and evidence"></div>
 		<details id="answer-history" hidden><summary>Earlier answers</summary><div id="older-inspections"></div></details>
 		<details id="demo-tools"><summary>Workspace tools</summary>
@@ -128,13 +128,30 @@ export class DemoPanel {
 		<details id="demo-connect"><summary>External agent connection</summary><p id="demo-connection-state">Connecting…</p><button id="demo-unlock" type="button">Reconnect</button><button id="demo-mcp" type="button" disabled>Copy MCP connection</button></details>
 		<details><summary>Demo data and reset</summary><button id="demo-reset" type="button">Reset demo</button><button id="demo-clear-cache" type="button">Clear cached data and reload</button></details>
 		<p class="demo-note">Dictation uses Kotoleaf / Deepgram. Typing does not use the microphone.</p></details></section>
-		<button id="demo-dictate" type="button" aria-pressed="false" aria-controls="voice-sheet"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5.5 10.5v1a6.5 6.5 0 0 0 13 0v-1M12 18v3.5M9 21.5h6"/></svg><span id="mic-label"></span></button>`;
+		<button id="demo-dictate" type="button" aria-pressed="false" aria-controls="voice-sheet"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5.5 10.5v1a6.5 6.5 0 0 0 13 0v-1M12 18v3.5M9 21.5h6"/></svg><span id="mic-label"></span></button>
+		<div id="record-bar" role="group" aria-label="Voice recording" hidden>
+		<button id="record-cancel" type="button" aria-label="Cancel recording" title="Cancel recording">×</button>
+		<span id="record-meter" aria-hidden="true"><i></i><i></i><i></i></span>
+		<span id="record-time" role="timer">00:00</span>
+		<button id="record-edit" type="button" aria-label="Stop to edit" title="Stop to edit">✎</button>
+		<button id="record-send" type="button" aria-label="Stop and send question" title="Stop and send">↑</button></div>`;
 		this.setMicLabel(recordLabel);
 		const sidebar = document.getElementById("sidebar");
 		if (sidebar) this.el("map-settings").append(sidebar, this.mapStatus);
 		this.setDock("quiet");
 		this.root.hidden = false;
+		let samples = 0;
+		const bar = this.el("record-bar"),
+			meter = this.el("record-meter"),
+			time = this.el("record-time");
 		this.dictation = new Dictation({
+			onFrame: (level, count) => {
+				if (!this.dictation.recording) return;
+				samples += count;
+				meter.style.setProperty("--level", String(level));
+				const seconds = Math.floor(samples / 16000);
+				time.textContent = `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
+			},
 			getToken: async () => {
 				await this.configReady;
 				if (!this.speechConfigured || this.controller.signal.aborted) return null;
@@ -152,20 +169,20 @@ export class DemoPanel {
 				if (this.controller.signal.aborted) return;
 				const active = ["connecting", "recording", "finishing"].includes(state),
 					button = this.el("demo-dictate") as HTMLButtonElement;
-				const caption =
-					state === "recording"
-						? this.speechTarget === this.el("demo-prompt")
-							? "Stop & ask"
-							: "Stop note"
-						: state === "finishing"
-							? "Finishing…"
-							: "";
-				button.disabled = state === "finishing";
-				this.el("mic-label").textContent = caption;
-				this.setMicLabel(
-					caption || (state === "connecting" ? "Cancel microphone connection" : recordLabel),
-				);
-				button.setAttribute("aria-pressed", String(state === "recording"));
+				bar.hidden = !active;
+				button.hidden = active;
+				if (state === "connecting") {
+					samples = 0;
+					meter.style.setProperty("--level", "0");
+					time.textContent = "Opening…";
+					this.el("record-cancel").focus({ preventScroll: true });
+				}
+				if (state === "recording") time.textContent = "00:00";
+				if (state === "finishing") time.textContent = "Finishing…";
+				const send = this.el("record-send") as HTMLButtonElement;
+				send.hidden = this.speechTarget !== this.el("demo-prompt");
+				send.disabled = (this.el("record-edit") as HTMLButtonElement).disabled =
+					state !== "recording";
 				if (this.speechTarget) this.speechTarget.readOnly = active;
 				(this.el("demo-send") as HTMLButtonElement).disabled = this.asking || active;
 				if (message) {
@@ -174,10 +191,10 @@ export class DemoPanel {
 				} else if (state === "recording")
 					this.status(
 						this.speechTarget === this.el("demo-prompt")
-							? "Listening… Tap Stop & ask to send."
+							? "Listening… Stop to edit or send your question."
 							: "Listening to your review note…",
 					);
-				else if (state === "idle" && this.root.dataset.view === "listen") {
+				else if (state === "idle" && this.speechTarget === this.el("demo-prompt")) {
 					this.setDock("compose");
 					this.status("Draft only. Edit or ask when ready.");
 				}
@@ -226,6 +243,24 @@ export class DemoPanel {
 			void this.copyMcp().catch((error) => this.status(errorText(error)));
 		});
 		this.bindDock();
+		bind("record-cancel", "click", () => {
+			const target = this.speechTarget;
+			const view = this.root.dataset.view;
+			this.dockRevision++;
+			this.dictation.cancel();
+			if (target) target.value = this.speechBase;
+			if (view === "answer" || view === "quiet") this.setDock(view);
+			this.status("Recording discarded. Nothing was sent.");
+			this.el("demo-dictate").focus({ preventScroll: true });
+		});
+		for (const [id, send] of [
+			["record-edit", false],
+			["record-send", true],
+		] as const)
+			bind(id, "click", () => {
+				if (this.dictation.recording && this.speechTarget)
+					void this.toggleDictation(this.speechTarget, send);
+			});
 		this.attachLasso();
 		window.addEventListener(
 			"pagehide",
@@ -271,14 +306,13 @@ export class DemoPanel {
 		this.el("demo-dictate").classList.toggle("stop-request", active);
 		this.setMicLabel(active ? "Stop request" : recordLabel);
 	}
-	private setDock(view: "quiet" | "listen" | "compose" | "answer" | "working") {
+	private setDock(view: "quiet" | "compose" | "answer" | "working") {
 		this.root.dataset.view = view;
 		const sheet = this.el("voice-sheet");
 		sheet.inert = view === "quiet";
 		sheet.setAttribute("aria-hidden", String(sheet.inert));
 		this.el("sheet-label").textContent = {
 			quiet: "Ask the map",
-			listen: "Voice · EN / 日本語",
 			compose: "Ask the map",
 			working: "Inspecting",
 			answer: "From the workspace",
@@ -363,7 +397,6 @@ export class DemoPanel {
 			{ signal },
 		);
 		this.el("sheet-close").addEventListener("click", () => this.hideDock(), { signal });
-		this.el("edit-voice").addEventListener("click", () => this.editDock(), { signal });
 		window.addEventListener(
 			"keydown",
 			(event) => {
@@ -375,7 +408,10 @@ export class DemoPanel {
 					event.metaKey
 				)
 					return;
-				if (event.key === "Escape" && this.root.dataset.view !== "quiet") {
+				if (event.key === "Escape" && this.dictation.busy) {
+					event.preventDefault();
+					this.el("record-cancel").click();
+				} else if (event.key === "Escape" && this.root.dataset.view !== "quiet") {
 					event.preventDefault();
 					this.hideDock();
 				} else if (
@@ -1442,12 +1478,14 @@ export class DemoPanel {
 			send.disabled = this.dictation.busy;
 		}
 	}
-	private async toggleDictation(target = this.el("demo-prompt") as HTMLTextAreaElement) {
+	private async toggleDictation(
+		target = this.el("demo-prompt") as HTMLTextAreaElement,
+		send = false,
+	) {
 		if (this.lifecycleBusy || this.asking) return;
 		if (this.dictation.busy && !this.dictation.recording) return;
 		const revision = this.dockRevision;
 		if (!this.dictation.busy && target === this.el("demo-prompt")) {
-			this.setDock("listen");
 			this.status("");
 			this.dockSampleRevision = this.sampleRevision;
 		}
@@ -1455,29 +1493,29 @@ export class DemoPanel {
 			if (this.dictation.recording) {
 				const original = this.speechTarget;
 				const final = await this.dictation.stop();
-				if (
-					revision !== this.dockRevision ||
-					this.controller.signal.aborted ||
-					original !== this.el("demo-prompt") ||
-					original !== target
-				)
+				if (revision !== this.dockRevision || this.controller.signal.aborted || original !== target)
 					return;
+				if (target !== this.el("demo-prompt")) {
+					target.focus();
+					return;
+				}
 				if (!final || this.sampleRevision !== this.dockSampleRevision) {
 					this.setDock("compose");
 					this.status("Check the draft and sample before asking. Nothing was sent.");
 					return;
 				}
-				const prompt = [this.speechBase, final].filter(Boolean).join(" ");
+				const prompt = [this.speechBase.trim(), final].filter(Boolean).join(" ");
 				if (prompt.length > target.maxLength) {
 					this.setDock("compose");
 					this.status("Draft too long. Shorten before asking.");
 					return;
 				}
 				target.value = prompt;
-				await this.ask();
+				if (send) await this.ask();
+				else target.focus();
 			} else {
 				this.speechTarget = target;
-				this.speechBase = target.value.trim();
+				this.speechBase = target.value;
 				await this.dictation.start();
 			}
 		} catch (error) {
