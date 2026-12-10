@@ -4,7 +4,12 @@ import { chromium } from "playwright";
 
 const url = process.argv[2];
 if (!url) throw new Error("Pass the URL of a running publication demo.");
-const browser = await chromium.launch({
+// Use a fresh, task-owned disk profile so Chrome can read the full publication
+// blobs. Playwright removes this temporary profile when the context closes.
+const context = await chromium.launchPersistentContext("", {
+	headless: true,
+	viewport: { width: 390, height: 844 },
+	hasTouch: true,
 	channel: process.env.CHROME_CHANNEL || "chrome",
 	args: [
 		"--enable-unsafe-webgpu",
@@ -13,7 +18,7 @@ const browser = await chromium.launch({
 	],
 });
 try {
-	const page = await browser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true });
+	const page = context.pages()[0] ?? (await context.newPage());
 	const speech = "How many events are in each sample?";
 	let agentCalls = 0;
 	if (new URL(url).hostname === "127.0.0.1") {
@@ -121,5 +126,5 @@ try {
 		"390×844: idle, live signal, cancel/restore, stop/edit, send/local answer and review note passed.",
 	);
 } finally {
-	await browser.close();
+	await context.close();
 }
