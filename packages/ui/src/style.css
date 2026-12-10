@@ -103,6 +103,9 @@ select {
 	background: #355d79;
 	border-color: #8ed9fb;
 }
+#demo-spoken {
+	min-height: 44px;
+}
 .demo-toolbar {
 	display: flex;
 	flex-wrap: wrap;

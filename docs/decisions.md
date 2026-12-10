@@ -2029,3 +2029,12 @@ indicate concentrations, not membership boundaries. No reference gates change.
 The separate `CD4 | Memory` parent has descendants and no stored event bit;
 its count is not added, and its mask is not guessed. These are memberships
 evaluated from imported definitions, not independent expert event annotations.
+
+## 2026-12-10 — Optional on-device spoken confirmations
+
+Use only explicitly local browser voices for fixed English result phrases. Never
+pass questions, sample names, counts, answers or notes to synthesis. Store just
+the opt-in on this device. Refresh the voice list when it changes; no local voice
+means no speech, not a remote fallback. Submission already supplies Chrome's user
+gesture; no separate playback tap or microphone permission is needed for output.
+Synthetic browser checks verify dispatch and cancellation, not physical audibility.

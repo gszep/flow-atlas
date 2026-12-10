@@ -65,8 +65,30 @@ try {
 		socket.send('{"type":"Ready"}');
 	});
 	await page.addInitScript(() => {
+		// Stub output as well as input: this checks dispatch and capture ordering, not audibility.
+		window.confirmations = [];
+		window.testVoices = [];
+		const synth = Object.assign(new EventTarget(), {
+			getVoices: () => window.testVoices,
+			speak: ({ text, voice }) => {
+				window.confirmations.push({ text, local: voice.localService });
+				window.outputActive = true;
+			},
+			cancel: () => {
+				window.outputActive = false;
+			},
+		});
+		Object.defineProperty(window, "speechSynthesis", { value: synth });
+		Object.defineProperty(window, "SpeechSynthesisUtterance", {
+			value: class {
+				constructor(text) {
+					this.text = text;
+				}
+			},
+		});
 		window.captureCalls = 0;
 		navigator.mediaDevices.getUserMedia = async () => {
+			if (window.outputActive) throw new Error("Capture started while speaking");
 			window.captureCalls++;
 			const context = new AudioContext();
 			const tone = context.createOscillator();
@@ -118,6 +140,18 @@ try {
 	assert.equal(await page.locator("#voice-sheet").getAttribute("aria-hidden"), "true");
 	await page.locator("#record-cancel").tap();
 	await page.keyboard.press("/");
+	const toggle = page.getByRole("button", { name: "Spoken confirmations" });
+	assert.equal(await toggle.getAttribute("aria-pressed"), "false");
+	await toggle.tap();
+	assert.match(await toggle.innerText(), /no local voice/);
+	await page.evaluate(() => {
+		window.testVoices = [
+			{ lang: "en-US", localService: false },
+			{ lang: "en-US", localService: true },
+		];
+		window.speechSynthesis.dispatchEvent(new Event("voiceschanged"));
+	});
+	assert.match(await toggle.innerText(), /: on$/);
 	const prompt = page.locator("#demo-prompt");
 	assert.equal(await prompt.inputValue(), "");
 	await prompt.fill("Draft ");
@@ -150,6 +184,10 @@ try {
 		!(await directViews.jsonValue()).some((view) => view === "compose" || view === "working"),
 		"send must not open an intermediate sheet",
 	);
+
+	assert.deepEqual(await page.evaluate(() => window.confirmations), [
+		{ text: "Reply ready.", local: true },
+	]);
 	await page.getByText("Check or correct this answer", { exact: true }).tap();
 	await page.getByRole("button", { name: "Dictate / stop note" }).tap();
 	await page.waitForFunction(() => document.querySelector("#record-edit")?.disabled === false);
@@ -162,6 +200,21 @@ try {
 	assert.equal(await note.inputValue(), speech);
 	assert.equal(await page.locator("#demo-inspections .inspection").count(), 1);
 	assert.equal(agentCalls, 1);
+
+	assert.equal(await page.evaluate(() => window.confirmations.length), 1);
+	await mic.focus();
+	await page.keyboard.press("/");
+	await prompt.fill("Highlight the memory cells");
+	await page.locator("#demo-send").tap();
+	await page.waitForFunction(() => window.confirmations.length === 2);
+	assert.match(
+		await page.locator(".memory-chip summary").innerText(),
+		/^[\d,]+ visible memory cells$/,
+	);
+	assert.deepEqual(await page.evaluate(() => window.confirmations[1]), {
+		text: "Memory cells highlighted.",
+		local: true,
+	});
 	console.log(
 		"390×844: idle, spatial waveform, cancel/restore, stop/edit, one direct agent request and review note passed.",
 	);

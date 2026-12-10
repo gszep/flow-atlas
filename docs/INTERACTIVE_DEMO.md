@@ -96,6 +96,15 @@ are capped at two concurrently and one per session, with a sixty-call session bu
 per-IP caps of twenty/minute and 120/hour. Upstream credentials are not
 logged. Origin checks, body limits, fixed upstream origins and typed tools remain required.
 
+## Spoken confirmations
+
+Hold the microphone or press `/` to open the question sheet, then turn on
+**Spoken confirmations** beside **Ask**. This device remembers the setting.
+Completed typed and dictated questions get one short confirmation, not a reading
+of the answer. Starting another recording stops playback. If Chrome has no local
+voice, the answer stays on screen and nothing is spoken. No speech-output service,
+credentials or microphone permission are needed for confirmations.
+
 ## EN/JA dictation
 
 FlowAtlas uses the Kotoleaf Cloudflare Worker, not browser SpeechRecognition. A one-use,

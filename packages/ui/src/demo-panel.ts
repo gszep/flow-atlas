@@ -27,6 +27,7 @@ import {
 	validateSelectionSpec,
 } from "./selection-engine.js";
 import { scopeToSample, selectionSampleTotal, selectionScope } from "./selection-scope.js";
+import { SpokenFeedback } from "./spoken-feedback.js";
 import {
 	companionMemoryPlot,
 	isCompanionMemoryUnion,
@@ -56,6 +57,7 @@ export class DemoPanel {
 	private mcpToken: string | null = null;
 	private lifecycleBusy = false;
 	private readonly dictation: Dictation;
+	private readonly spoken: SpokenFeedback;
 	private speechBase = "";
 	private voiceSending = false;
 	private dockRevision = 0;
@@ -75,6 +77,7 @@ export class DemoPanel {
 	private readonly mapStatus = document.createElement("div");
 	private readonly memoryChip = document.createElement("section");
 	private memoryActive = false;
+	private visibleMemoryCount: number | null = null;
 	private memoryShapes: (DensityShape & { name: string; color: string })[] = [];
 	private lastDisplay: { status: string; populationIds: string[]; error?: string } = {
 		status: "initial",
@@ -129,7 +132,7 @@ export class DemoPanel {
 		<header><span id="sheet-label">Ask the map</span><button type="button" id="sheet-close" aria-label="Return to map">×</button></header>
 		<p id="demo-status" role="status" aria-live="polite"></p>
 		<textarea id="demo-prompt" rows="2" maxlength="4000" placeholder="Ask about this map…" aria-label="Question about the data"></textarea>
-		<div class="demo-toolbar"><button id="demo-send" type="button">Ask</button></div>
+		<div class="demo-toolbar"><button id="demo-send" type="button">Ask</button><button id="demo-spoken" type="button" aria-label="Spoken confirmations" aria-pressed="false" title="Use a voice on this device for short confirmations"></button></div>
 		<div id="demo-inspections" aria-label="Answers and evidence"></div>
 		<details id="answer-history" hidden><summary>Earlier answers</summary><div id="older-inspections"></div></details>
 		<details id="demo-tools"><summary>Workspace tools</summary>
@@ -150,6 +153,10 @@ export class DemoPanel {
 		<button id="record-edit" type="button" aria-label="Stop to edit" title="Stop to edit"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16"><rect x="2" y="2" width="12" height="12" rx="2" fill="currentColor"/></svg></button>
 		<button id="record-send" type="button" aria-label="Stop and send question" title="Stop and send"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 16V4M4.5 9.5 10 4l5.5 5.5"/></svg></button></div>`;
 		this.setMicLabel(recordLabel);
+		this.spoken = new SpokenFeedback(
+			this.el("demo-spoken") as HTMLButtonElement,
+			this.controller.signal,
+		);
 		const sidebar = document.getElementById("sidebar");
 		if (sidebar) this.el("map-settings").append(sidebar, this.mapStatus);
 		this.setDock("quiet");
@@ -702,6 +709,7 @@ export class DemoPanel {
 		}
 	}
 	private queueHighlight(source: SelectionSpec | null, memory = false) {
+		this.visibleMemoryCount = null;
 		this.memoryActive = memory;
 		this.memoryShapes = [];
 		this.memoryChip.hidden = !memory;
@@ -761,6 +769,7 @@ export class DemoPanel {
 					});
 					this.drawOverlay();
 					const count = summary[0] ?? 0;
+					this.visibleMemoryCount = count;
 					const sample = this.sampleScope(),
 						scope = this.requestedView(sample).name;
 					const unknownCoverage = refs.some(
@@ -1469,6 +1478,7 @@ export class DemoPanel {
 		if (wantsMemoryMap(question)) {
 			this.setDock("quiet");
 			this.queueHighlight(null, true);
+			const ticket = this.displayRevision;
 			await this.highlightTail;
 			if (this.memoryActive && !this.memoryChip.hidden) {
 				if (field.value.trim() === question) field.value = "";
@@ -1477,6 +1487,14 @@ export class DemoPanel {
 					requestedView: this.requestedView(active),
 					answer: this.memoryChip.querySelector("summary")?.textContent ?? "",
 				};
+				if (
+					ticket === this.displayRevision &&
+					this.visibleMemoryCount !== null &&
+					!this.dictation.busy &&
+					!this.lifecycleBusy &&
+					!this.controller.signal.aborted
+				)
+					this.spoken.speak({ visibleMemoryCount: this.visibleMemoryCount });
 			} else if (this.lastDisplay.status === "failed" && uiRevision === this.dockRevision)
 				this.setDock("compose");
 			return;
@@ -1593,6 +1611,8 @@ export class DemoPanel {
 				requestedView: turn.requestedView,
 				answer: (turn.violin ? violinSummary(turn.violin) : turn.answer).slice(0, 4000),
 			};
+			if (!this.controller.signal.aborted && !this.lifecycleBusy && !this.dictation.busy)
+				this.spoken.speak(turn);
 			if (uiRevision === this.dockRevision) {
 				this.setDock("answer");
 				this.el("voice-sheet").scrollTop = 0;
@@ -1652,6 +1672,7 @@ export class DemoPanel {
 				if (send) await this.ask(true);
 				else target.focus();
 			} else {
+				this.spoken.stop();
 				this.speechTarget = target;
 				this.speechBase = target.value;
 				await this.dictation.start();
@@ -1686,6 +1707,7 @@ export class DemoPanel {
 	}
 	async reset() {
 		if (this.lifecycleBusy || this.controller.signal.aborted) return;
+		this.spoken.stop();
 		this.dictation.cancel();
 		this.dockRevision++;
 		this.speechBase = "";
