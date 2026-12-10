@@ -54,6 +54,7 @@ Public demo hosting is documented in [`docs/PUBLIC_DEMO.md`](docs/PUBLIC_DEMO.md
 | [`docs/lessons-from-decks.md`](docs/lessons-from-decks.md) | Collaboration / provenance / MCP patterns imported from `gszep/decks` |
 | [`docs/reference/flowatlas-jl-internals.md`](docs/reference/flowatlas-jl-internals.md) | Line-by-line notes on what FlowAtlas.jl + FlowWorkspace.jl do, for porting |
 | [`docs/reference/paper-extract.md`](docs/reference/paper-extract.md) | Extracted text of the 2024 paper (results + discussion) |
+| [Offline gate membership benchmark](docs/reference/membership-benchmark.md) | Compare independent event labels on held-out donors; includes expert baseline protocol |
 
 ## License
 

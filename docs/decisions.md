@@ -1987,3 +1987,15 @@ origin and session binding, no-store request and early capture remain unchanged.
 No public client calls an OpenCode server. Stop-to-edit and send both await the
 existing finalization guard; only send can ask. A review recording only edits
 its note. The agent model, workspace and review tools are unchanged.
+
+## 2026-12-10 — Score memberships separately from reviewed counts
+
+**Decision:** use a private, offline [holdout membership evaluator](reference/membership-benchmark.md)
+alongside the count replay and compute benchmarks, not in the browser or studio.
+The frozen source hash, complete ordinal range and population dictionary bind
+the comparison. Related donors, specimens and acquisition families cannot span
+the declared split. Undefined metrics remain absent (`null`), not perfect scores.
+
+**Verified:** the count replay consumes sample/count assertions, not event labels.
+**Unverified:** label provenance, independence, expert agreement and candidate
+performance on any private cohort. Only synthetic inputs exercise the new scorer.
