@@ -19,7 +19,7 @@ const context = await chromium.launchPersistentContext("", {
 });
 try {
 	const page = context.pages()[0] ?? (await context.newPage());
-	const speech = "How many events are in each sample?";
+	const speech = "Describe the current map.";
 	let agentCalls = 0;
 	if (new URL(url).hostname === "127.0.0.1") {
 		await page.route("**/api/demo/config", (route) =>
@@ -30,7 +30,14 @@ try {
 	}
 	await page.route("**/api/demo/agent", (route) => {
 		agentCalls++;
-		return route.abort();
+		const payload = route.request().postDataJSON();
+		assert.equal(JSON.parse(payload.messages[0].content[0].text).request, speech);
+		return route.fulfill({
+			json: {
+				stop_reason: "end_turn",
+				content: [{ type: "text", text: "The publication map is visible." }],
+			},
+		});
 	});
 	await page.route("**/api/demo/session", (route) =>
 		route.fulfill({ json: { token: "test-only", expiresAt: Date.now() + 60000 } }),
@@ -64,7 +71,12 @@ try {
 			const context = new AudioContext();
 			const tone = context.createOscillator();
 			const out = context.createMediaStreamDestination();
-			tone.connect(out);
+			const envelope = context.createGain();
+			tone.connect(envelope).connect(out);
+			for (let i = 0; i < 60; i++) {
+				envelope.gain.setValueAtTime(0.002, context.currentTime + i * 0.2);
+				envelope.gain.setValueAtTime(0.5, context.currentTime + i * 0.2 + 0.1);
+			}
 			tone.start();
 			await context.resume();
 			return out.stream;
@@ -84,11 +96,23 @@ try {
 	assert.equal(await page.evaluate(() => window.captureCalls), 0);
 	async function start() {
 		await mic.tap();
-		await page.waitForFunction(
-			() => Number(document.querySelector("#record-meter").style.getPropertyValue("--level")) > 0,
-		);
+		await page.waitForFunction(() => {
+			const c = document.querySelector("#record-meter"),
+				{ width: w, height: h } = c;
+			if (!c.clientWidth || document.querySelector("#record-edit").disabled) return false;
+			const data = c.getContext("2d").getImageData(0, 0, w, h).data;
+			const occupied = Array.from({ length: w }, (_, x) => {
+				let count = 0;
+				for (let y = 0; y < h; y++) if (data[(y * w + x) * 4 + 3] > 32) count++;
+				return count;
+			}).filter(Boolean);
+			return occupied.length > 12 && Math.max(...occupied) > Math.min(...occupied) * 3;
+		});
 		const box = await page.locator("#record-bar").boundingBox();
-		assert.ok(box && box.x >= 0 && box.x + box.width <= 390 && box.y > 700);
+		assert.ok(
+			box && box.x >= 0 && box.x + box.width <= 390 && box.y > 700,
+			`Footer bounds ${JSON.stringify(box)}; status: ${await page.locator("#demo-status").textContent()}`,
+		);
 	}
 	await start();
 	assert.equal(await page.locator("#voice-sheet").getAttribute("aria-hidden"), "true");
@@ -107,9 +131,25 @@ try {
 	assert.equal(await prompt.inputValue(), speech);
 	assert.equal(await page.locator(".inspection").count(), 0);
 	await prompt.fill("");
+	await page.keyboard.press("Escape");
+	const directViews = await page.evaluateHandle(() => {
+		const views = [];
+		new MutationObserver((records) => {
+			for (const r of records) views.push(r.oldValue);
+		}).observe(document.querySelector("#demo-panel"), {
+			attributes: true,
+			attributeFilter: ["data-view"],
+			attributeOldValue: true,
+		});
+		return views;
+	});
 	await start();
 	await page.locator("#record-send").tap();
 	await page.locator("#demo-inspections .inspection").waitFor();
+	assert.ok(
+		!(await directViews.jsonValue()).some((view) => view === "compose" || view === "working"),
+		"send must not open an intermediate sheet",
+	);
 	await page.getByText("Check or correct this answer", { exact: true }).tap();
 	await page.getByRole("button", { name: "Dictate / stop note" }).tap();
 	await page.waitForFunction(() => document.querySelector("#record-edit")?.disabled === false);
@@ -121,9 +161,9 @@ try {
 	);
 	assert.equal(await note.inputValue(), speech);
 	assert.equal(await page.locator("#demo-inspections .inspection").count(), 1);
-	assert.equal(agentCalls, 0);
+	assert.equal(agentCalls, 1);
 	console.log(
-		"390×844: idle, live signal, cancel/restore, stop/edit, send/local answer and review note passed.",
+		"390×844: idle, spatial waveform, cancel/restore, stop/edit, one direct agent request and review note passed.",
 	);
 } finally {
 	await context.close();

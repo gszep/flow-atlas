@@ -3,7 +3,7 @@ export type DictationState = "idle" | "connecting" | "recording" | "finishing" |
 interface Options {
 	getToken: () => string | null | Promise<string | null>;
 	onText: (finalText: string, interimText: string) => void;
-	onFrame?: (level: number, samples: number) => void;
+	onWaveform?: (samples: Float32Array, seconds: number) => void;
 	onState: (state: DictationState, message?: string) => void;
 }
 
@@ -14,6 +14,8 @@ interface Session {
 	source?: MediaStreamAudioSourceNode;
 	node?: AudioWorkletNode;
 	gain?: GainNode;
+	analyser?: AnalyserNode;
+	animation?: number;
 	socket?: WebSocket;
 	ready: boolean;
 	pcm: ArrayBuffer[];
@@ -63,6 +65,10 @@ export class Dictation {
 	}
 
 	private releaseMic(s: Session): void {
+		if (s.animation !== undefined) cancelAnimationFrame(s.animation);
+		delete s.animation;
+		s.analyser?.disconnect();
+		delete s.analyser;
 		if (s.node) {
 			s.node.port.onmessage = null;
 			s.node.onprocessorerror = null;
@@ -128,6 +134,7 @@ export class Dictation {
 		let message: {
 			type?: string;
 			is_final?: boolean;
+			from_finalize?: boolean;
 			start?: number;
 			duration?: number;
 			channel?: { alternatives?: { transcript?: string }[] };
@@ -162,6 +169,10 @@ export class Dictation {
 				if (text.trim()) s.finals.push(text.trim());
 			}
 			this.options.onText(s.finals.join(" "), "");
+			if (s.finish && message.from_finalize === true) {
+				s.acknowledged = true;
+				s.finish();
+			}
 		} else {
 			s.interim = text.trim();
 			this.options.onText(s.finals.join(" "), text);
@@ -298,7 +309,6 @@ export class Dictation {
 						return;
 					}
 					s.pcm.push(event.data.buffer);
-					this.options.onFrame?.(event.data.level, event.data.buffer.byteLength / 2);
 					node.port.postMessage({ type: "ack" });
 					this.pump(s);
 				} else if (event.data.type === "flushed") s.flush?.();
@@ -312,6 +322,22 @@ export class Dictation {
 			s.gain.connect(context.destination);
 			this.state(s, "recording");
 			if (!this.active(s)) return;
+			if (this.options.onWaveform) {
+				const draw = this.options.onWaveform;
+				const analyser = context.createAnalyser();
+				s.analyser = analyser;
+				analyser.fftSize = 8192;
+				s.source.connect(analyser);
+				const samples = new Float32Array(analyser.fftSize),
+					began = context.currentTime;
+				const paint = () => {
+					if (!this.active(s) || s.state !== "recording") return;
+					analyser.getFloatTimeDomainData(samples);
+					draw(samples, Math.floor(context.currentTime - began));
+					s.animation = requestAnimationFrame(paint);
+				};
+				paint();
+			}
 			this.timer(
 				s,
 				() => {

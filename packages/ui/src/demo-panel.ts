@@ -37,6 +37,7 @@ import {
 	violinSummary,
 } from "./violin-answer.js";
 import { violinPlots } from "./violin-plots.js";
+import { drawVoiceWaveform } from "./voice-waveform.js";
 import type { LoadedWorkspace } from "./workspace.js";
 import { workspaceQuestion } from "./workspace-questions.js";
 
@@ -56,6 +57,7 @@ export class DemoPanel {
 	private lifecycleBusy = false;
 	private readonly dictation: Dictation;
 	private speechBase = "";
+	private voiceSending = false;
 	private dockRevision = 0;
 	private dockSampleRevision = 0;
 	private speechTarget: HTMLTextAreaElement | null = null;
@@ -143,26 +145,23 @@ export class DemoPanel {
 		<button id="demo-dictate" type="button" aria-pressed="false" aria-controls="voice-sheet"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5.5 10.5v1a6.5 6.5 0 0 0 13 0v-1M12 18v3.5M9 21.5h6"/></svg><span id="mic-label"></span></button>
 		<div id="record-bar" role="group" aria-label="Voice recording" hidden>
 		<button id="record-cancel" type="button" aria-label="Cancel recording" title="Cancel recording">×</button>
-		<span id="record-meter" aria-hidden="true"><i></i><i></i><i></i></span>
+		<canvas id="record-meter" aria-hidden="true"></canvas>
 		<span id="record-time" role="timer">00:00</span>
-		<button id="record-edit" type="button" aria-label="Stop to edit" title="Stop to edit">✎</button>
-		<button id="record-send" type="button" aria-label="Stop and send question" title="Stop and send">↑</button></div>`;
+		<button id="record-edit" type="button" aria-label="Stop to edit" title="Stop to edit"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 16 16"><rect x="2" y="2" width="12" height="12" rx="2" fill="currentColor"/></svg></button>
+		<button id="record-send" type="button" aria-label="Stop and send question" title="Stop and send"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 16V4M4.5 9.5 10 4l5.5 5.5"/></svg></button></div>`;
 		this.setMicLabel(recordLabel);
 		const sidebar = document.getElementById("sidebar");
 		if (sidebar) this.el("map-settings").append(sidebar, this.mapStatus);
 		this.setDock("quiet");
 		this.root.hidden = false;
-		let samples = 0;
 		const bar = this.el("record-bar"),
-			meter = this.el("record-meter"),
+			meter = this.el("record-meter") as HTMLCanvasElement,
 			time = this.el("record-time");
 		this.dictation = new Dictation({
-			onFrame: (level, count) => {
-				if (!this.dictation.recording) return;
-				samples += count;
-				meter.style.setProperty("--level", String(level));
-				const seconds = Math.floor(samples / 16000);
-				time.textContent = `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
+			onWaveform: (samples, seconds) => {
+				drawVoiceWaveform(meter, samples);
+				const clock = `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
+				if (time.textContent !== clock) time.textContent = clock;
 			},
 			getToken: async () => {
 				await this.configReady;
@@ -184,8 +183,7 @@ export class DemoPanel {
 				bar.hidden = !active;
 				button.hidden = active;
 				if (state === "connecting") {
-					samples = 0;
-					meter.style.setProperty("--level", "0");
+					drawVoiceWaveform(meter);
 					time.textContent = "Opening…";
 					this.el("record-cancel").focus({ preventScroll: true });
 				}
@@ -206,7 +204,11 @@ export class DemoPanel {
 							? "Listening… Stop to edit or send your question."
 							: "Listening to your review note…",
 					);
-				else if (state === "idle" && this.speechTarget === this.el("demo-prompt")) {
+				else if (
+					state === "idle" &&
+					!this.voiceSending &&
+					this.speechTarget === this.el("demo-prompt")
+				) {
 					this.setDock("compose");
 					this.status("Draft only. Edit or ask when ready.");
 				}
@@ -1455,7 +1457,7 @@ export class DemoPanel {
 			),
 		);
 	}
-	private async ask() {
+	private async ask(fromVoice = false) {
 		if (this.lifecycleBusy || this.dictation.busy || this.asking) return;
 		const field = this.el("demo-prompt") as HTMLTextAreaElement,
 			send = this.el("demo-send") as HTMLButtonElement;
@@ -1530,7 +1532,10 @@ export class DemoPanel {
 			};
 		send.disabled = true;
 		this.setAsking(true);
-		this.setDock("working");
+		// A voice send is already confirmed. Keep the current map/sheet in place
+		// until there is a result; the microphone still offers Stop request.
+		if (!fromVoice) this.setDock("working");
+		let completed = false;
 		const plotTurn = { turn, view: uiRevision, sampleRevision };
 		try {
 			if (memoryPlot) {
@@ -1580,6 +1585,7 @@ export class DemoPanel {
 					);
 			}
 			if (!turn.violin) this.publishInspection(turn);
+			completed = true;
 
 			if (field.value.trim() === question) field.value = "";
 			this.lastInspection = {
@@ -1596,7 +1602,11 @@ export class DemoPanel {
 			this.status(errorText(e));
 		} finally {
 			this.setAsking(false);
-			if (this.root.dataset.view === "working") this.setDock("compose");
+			if (
+				this.root.dataset.view === "working" ||
+				(fromVoice && !completed && uiRevision === this.dockRevision)
+			)
+				this.setDock("compose");
 			send.disabled = this.dictation.busy;
 		}
 	}
@@ -1614,7 +1624,13 @@ export class DemoPanel {
 		try {
 			if (this.dictation.recording) {
 				const original = this.speechTarget;
-				const final = await this.dictation.stop();
+				this.voiceSending = send;
+				let final: string | null;
+				try {
+					final = await this.dictation.stop();
+				} finally {
+					this.voiceSending = false;
+				}
 				if (revision !== this.dockRevision || this.controller.signal.aborted || original !== target)
 					return;
 				if (target !== this.el("demo-prompt")) {
@@ -1633,7 +1649,7 @@ export class DemoPanel {
 					return;
 				}
 				target.value = prompt;
-				if (send) await this.ask();
+				if (send) await this.ask(true);
 				else target.focus();
 			} else {
 				this.speechTarget = target;

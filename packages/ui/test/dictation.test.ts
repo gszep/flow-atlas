@@ -280,6 +280,19 @@ describe("Dictation relay lifecycle", () => {
 		expect(track.stop).toHaveBeenCalledOnce();
 		expect(state).toHaveBeenLastCalledWith("error", expect.stringContaining("slow"));
 	});
+	it("accepts the explicit final flush result without a separate Metadata packet", async () => {
+		const { socket, worklet } = await started();
+		const stop = client.stop();
+		worklet.message({ type: "flushed" });
+		await tick();
+		socket.message({
+			type: "Results",
+			from_finalize: true,
+			is_final: true,
+			channel: { alternatives: [{ transcript: "Highlight the memory cells." }] },
+		});
+		expect(await stop).toBe("Highlight the memory cells.");
+	});
 	it("ignores a ticket response arriving after cancel and closes the acquired context", async () => {
 		const late = deferred<unknown>();
 		fetcher.mockReturnValue(late.promise);
@@ -392,7 +405,6 @@ describe("audio worklet PCM I/O", () => {
 		expect(messages.map((m) => m.type)).toEqual(["pcm", "flushed"]);
 		expect(messages[0]?.buffer?.byteLength).toBe(3200);
 		expect(new DataView(messages[0]?.buffer as ArrayBuffer).getInt16(3198, true)).toBe(8192);
-		expect(messages[0]?.level).toBeCloseTo(0.5);
 	});
 	it("emits 100ms little-endian PCM16 frames and flushes a partial before its ack", () => {
 		const { instance, messages } = processor(16000);
@@ -416,7 +428,6 @@ describe("audio worklet PCM I/O", () => {
 		expect(new DataView(messages[0]?.buffer as ArrayBuffer).getInt16(0, true)).toBe(16384);
 		instance.process([[new Float32Array(4800)]]);
 		expect(messages.map((m) => m.type)).toEqual(["pcm", "pcm"]);
-		expect(messages.map((m) => m.level)).toEqual([1, 0]);
 		for (let i = 0; i < 7; i++) instance.process([[new Float32Array(4800)]]);
 		expect(messages.map((m) => m.type)).toEqual([...Array(8).fill("pcm"), "overflow"]);
 		instance.port.onmessage({ data: { type: "flush" } });

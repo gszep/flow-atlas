@@ -1988,6 +1988,19 @@ No public client calls an OpenCode server. Stop-to-edit and send both await the
 existing finalization guard; only send can ask. A review recording only edits
 its note. The agent model, workspace and review tools are unchanged.
 
+**Voice feedback revision:** the three-bar scalar meter did not show the shape of
+speech. Use a time-domain analyser on the already-open microphone source. Each
+horizontal column represents a different interval of the last 8,192 samples;
+its dots follow the energy in that interval. The waveform refreshes on browser
+animation frames independently of the 100 ms relay packets. Silence has no
+decorative animation; no analyser exists before recording.
+
+During an explicit send, successful finalization must not transition through
+the editable sheet. Dispatch the final text to the same `ask` path as typing.
+Accept the provider's explicit final flush result or its closing metadata, not
+interim text alone. Missing text, changed sample, overflow and cancellation still
+cannot submit. The spatial renderer is FlowAtlas code, not Paseo's scalar meter.
+
 ## 2026-12-10 — Score memberships separately from reviewed counts
 
 **Decision:** use a private, offline [holdout membership evaluator](reference/membership-benchmark.md)
